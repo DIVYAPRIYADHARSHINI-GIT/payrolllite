@@ -2,6 +2,8 @@
 
 /** The throwaway database started by tests/global-setup.ts. */
 export const DATABASE_URL = 'postgresql://payrolllite:payrolllite@localhost:54340/payrolllite_test';
+/** A second, empty database for the tests that work on the schema itself. */
+export const DATABASE_URL_2 = 'postgresql://payrolllite:payrolllite@localhost:54340/payrolllite_test2';
 
 /** The moment the tests treat as "now": 30 November 2026, 10:30 in India. */
 export const FIXED_NOW = '2026-11-30T05:00:00Z';

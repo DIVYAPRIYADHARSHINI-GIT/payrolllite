@@ -17,7 +17,7 @@ import { errorHandler, notFoundHandler, requestId } from './middleware/errors.ts
 import { buildLimits } from './middleware/limits.ts';
 import { buildRegistry } from './routes/index.ts';
 import { prepareData } from './services/bootstrap.service.ts';
-import { checkHealth, resetHealth } from './services/health.service.ts';
+import { checkHealth, isReady, resetHealth, setReady } from './services/health.service.ts';
 
 export function createApp(): Express {
   const config = cfg();
@@ -97,6 +97,16 @@ export function createApp(): Express {
     next();
   });
   api.use(limits.api);
+  // The port opens before the start-up data is loaded (see start()). Until the data is ready,
+  // every route except the health check asks the caller to come back in a moment.
+  api.use((req, res, next) => {
+    if (isReady() || req.path === '/health') {
+      next();
+      return;
+    }
+    res.setHeader('Retry-After', '5');
+    res.status(503).json({ error: { code: 'starting', message: 'The server is starting. Please try again in a few seconds.', requestId: req.requestId } });
+  });
   // A CSV import travels as text inside JSON. 200,000 characters of CSV can take several times
   // that many bytes once escaped and encoded, so the limit here is deliberately roomier.
   api.use(express.json({ limit: '1mb' }));
@@ -124,34 +134,49 @@ export async function start(config: Config, log: (line: string) => void = consol
     log(`[db] connected: ${version.split(' ').slice(0, 2).join(' ')}`);
     const migrated = await migrate();
     log(migrated.applied.length ? `[db] applied migrations: ${migrated.applied.join(', ')}` : `[db] schema is up to date (${migrated.total} migrations)`);
-    await prepareData(config, now(), log);
   } catch (err) {
     await closeDb().catch(() => undefined);
     throw err;
   }
 
-  const app = createApp();
-  const server = http.createServer(app);
+  const server = http.createServer(createApp());
   // Longer than the usual 60 second idle timeout of hosting proxies, so they never reuse a closed connection.
   server.keepAliveTimeout = 65_000;
   server.headersTimeout = 66_000;
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject);
-    // Always name the address. Without one, Node listens on every network interface of the machine.
-    server.listen(config.port, config.host, () => resolve());
-  });
-  const port = (server.address() as AddressInfo).port;
-  log(`[http] ${APP_NAME} API ${VERSION} listening on ${config.host}:${port} (${config.env}${config.demoMode ? ', demo mode' : ''})`);
+  const stopServer = (): Promise<void> =>
+    new Promise<void>((resolve) => {
+      server.close(() => resolve());
+      server.closeIdleConnections();
+      setTimeout(() => server.closeAllConnections(), 3_000).unref();
+    });
+
+  let port = 0;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      // Always name the address. Without one, Node listens on every network interface of the machine.
+      server.listen(config.port, config.host, () => resolve());
+    });
+    port = (server.address() as AddressInfo).port;
+    log(`[http] ${APP_NAME} API ${VERSION} listening on ${config.host}:${port} (${config.env}${config.demoMode ? ', demo mode' : ''})`);
+    // The port is open before the start-up data is loaded, so a host that waits for an open port
+    // is not kept waiting when a first start loads the demo company over a slow connection.
+    // Until the data is there the health check answers "starting", so the host sends no visitors yet.
+    await prepareData(config, now(), log);
+    setReady(true);
+    log('[http] ready');
+  } catch (err) {
+    if (server.listening) await stopServer();
+    await closeDb().catch(() => undefined);
+    throw err;
+  }
 
   let closing: Promise<void> | null = null;
   const close = (): Promise<void> => {
     closing ??= (async () => {
-      await new Promise<void>((resolve) => {
-        server.close(() => resolve());
-        server.closeIdleConnections();
-        setTimeout(() => server.closeAllConnections(), 3_000).unref();
-      });
+      await stopServer();
       await closeDb();
+      resetHealth();
       setFixedNow(null);
       setConfig(null);
     })();

@@ -39,7 +39,8 @@ export type ApiErrorBody = {
 // ---- system --------------------------------------------------------------------------------
 
 export type HealthResponse = {
-  status: 'ok' | 'degraded';
+  /** "starting": the server is up but still loading its start-up data. "degraded": the database cannot be reached. */
+  status: 'ok' | 'starting' | 'degraded';
   database: 'ok' | 'down';
   version: string;
   uptimeSeconds: number;

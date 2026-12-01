@@ -13,6 +13,7 @@ export default async function setup(): Promise<() => Promise<void>> {
   await pg.initialise();
   await pg.start();
   await pg.createDatabase('payrolllite_test');
+  await pg.createDatabase('payrolllite_test2');
   return async () => {
     await pg.stop();
   };

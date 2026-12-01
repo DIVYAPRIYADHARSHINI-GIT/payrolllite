@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { start, type Running } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
 import { payslipRepo } from '../src/db/repositories/payslip.repo.ts';
+import { setReady } from '../src/services/health.service.ts';
 import { DATABASE_URL, FIXED_NOW, makeApi, type Api } from './helpers.ts';
 
 let running: Running;
@@ -67,6 +68,22 @@ describe('system', () => {
     ok(r, 404);
     expect(r.body.error.code).toBe('route_not_found');
     expect(r.body.error.requestId).toBeTruthy();
+  });
+
+  it('asks callers to wait while the start-up data is still loading', async () => {
+    setReady(false);
+    try {
+      const health = await api.get('/api/health');
+      ok(health, 503);
+      expect(health.body).toMatchObject({ status: 'starting', database: 'ok' });
+      const other = await api.get('/api/config');
+      ok(other, 503);
+      expect(other.body.error.code).toBe('starting');
+      expect(other.headers.get('retry-after')).toBe('5');
+    } finally {
+      setReady(true);
+    }
+    ok(await api.get('/api/config'));
   });
 });
 
