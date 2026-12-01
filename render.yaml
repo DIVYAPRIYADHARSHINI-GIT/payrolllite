@@ -1,0 +1,40 @@
+# Render Blueprint: the PayrollLite API as one free web service.
+#
+# The database is PostgreSQL on Neon (free plan). Its connection string is typed into Render when
+# the Blueprint is created ("sync: false" below), so it never appears in this repository.
+# The web app is a separate static site on Vercel; CORS_ORIGINS names its address.
+services:
+  - type: web
+    name: payrolllite-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    # Only the backend folder is built and run. Changes outside it do not redeploy the API.
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    # Node runs the TypeScript sources directly, so there is no compile step.
+    startCommand: node src/server.ts
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24"
+      # Neon connection string (the pooled one). Typed into the Render dashboard, never committed.
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # The exact address of the web app. No trailing slash.
+      - key: CORS_ORIGINS
+        value: https://payrolllite.vercel.app
+      # How many proxies sit in front of the service; decides whose address the rate limits count.
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      # Loads the demo company into an empty database and shows the demo logins on the sign-in page.
+      - key: DEMO_MODE
+        value: "true"
+      - key: TIME_ZONE
+        value: Asia/Kolkata

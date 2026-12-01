@@ -1,0 +1,27 @@
+{
+  "name": "payrolllite",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PayrollLite - office payroll and payslip management. Root package: local tooling only (test database, browser tests).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "allowScripts": {
+    "@embedded-postgres/darwin-arm64": false
+  },
+  "scripts": {
+    "setup": "npm install && npm install --prefix backend && npm install --prefix frontend",
+    "dev": "node tools/dev.mjs",
+    "build": "npm run build --prefix frontend",
+    "typecheck": "npm run typecheck --prefix backend && npm run typecheck --prefix frontend",
+    "test": "npm test --prefix backend",
+    "test:unit": "npm run test:unit --prefix backend",
+    "e2e": "node e2e/run.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "embedded-postgres": "18.7.0-beta.19",
+    "puppeteer-core": "^25.19.0"
+  }
+}
