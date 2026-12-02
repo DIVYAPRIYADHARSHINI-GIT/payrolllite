@@ -27,14 +27,15 @@ number: only the last 4 characters can be entered, sent or saved.
 
 The demo company is loaded when the API first starts on an empty database.
 
-| Role | Email | Password |
+| Role | Person | Email |
 |---|---|---|
-| HR Admin | `ananya.iyer@northfield.example` | `Admin@12345` |
-| Finance | `rohit.mehta@northfield.example` | `Finance@12345` |
-| Employee | `kavya.reddy@northfield.example` | `Employee@12345` |
+| HR Admin | Ananya Iyer | `ananya.iyer@northfield.example` |
+| Finance | Rohit Mehta | `rohit.mehta@northfield.example` |
+| Employee | Kavya Reddy | `kavya.reddy@northfield.example` |
 
-These are published demo logins for fictional people. They cannot be changed while demo mode is on.
-"Reset demo data" (Settings, as HR Admin) puts everything back.
+While demo mode is on, the sign-in page lists these logins with their passwords and a
+"Sign in as …" button for each, so nothing has to be typed. They belong to fictional people and
+cannot be changed while demo mode is on. "Reset demo data" (Settings, as HR Admin) puts everything back.
 
 ## How it is built
 
