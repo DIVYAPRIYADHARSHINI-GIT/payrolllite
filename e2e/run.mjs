@@ -6,6 +6,9 @@
 //   node e2e/run.mjs --scratch   a rehearsal: starts its own throwaway database, API and web app
 //                                (ports 54342, 4341 and 5341), runs the same tests there and removes
 //                                everything afterwards. Use it to find mistakes in this file.
+//   node e2e/run.mjs --reset-after   also puts the demo data back when the run ends. Use it for a
+//                                deployed demo site (set WEB_URL and API_URL to its two addresses),
+//                                so visitors do not find the data the tests left behind.
 //
 // The exit code is 0 only when every check passed.
 import { spawn } from 'node:child_process';
@@ -1051,8 +1054,15 @@ async function runSuite() {
   fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ at: new Date().toISOString(), scratch, web: WEB, api: API, seconds, summary, results: checker.results }, null, 2));
   console.log(`\n${summary.total} checks in ${seconds} s: ${summary.passed} passed, ${summary.failed} failed.`);
   for (const result of checker.results.filter((item) => !item.ok)) console.log(`  FAILED  ${result.name}\n          ${String(result.error).split('\n')[0].slice(0, 400)}${result.screenshots?.length ? `\n          screenshot: ${result.screenshots.join(', ')}` : ''}`);
+
+  let left = true; // false when the demo data could not be put back
+  if (process.argv.includes('--reset-after')) {
+    const reply = await call('POST', '/demo/reset', await token('hr_admin'), {});
+    left = reply.status === 200;
+    console.log(left ? `Demo data put back after the run: ${reply.body.employees} employees, ${reply.body.runs} payroll runs, ${reply.body.payslips} payslips.` : `The demo data could NOT be put back after the run (the API answered ${reply.status}). Use "Reset demo data" in Settings.`);
+  }
   await sleep(100);
-  return summary.failed === 0 && summary.total > 0 ? 0 : 1;
+  return summary.failed === 0 && summary.total > 0 && left ? 0 : 1;
 }
 
 let exitCode = 1;

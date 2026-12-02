@@ -3,8 +3,11 @@
 import type { ApiErrorBody, TokenResponse } from '../../../shared/api-types.ts';
 
 const configured = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
-/** A production build always has VITE_API_URL (the build stops without it). In development the API runs next to the web app. */
-export const API_URL = configured || 'http://localhost:4340';
+/**
+ * A production build always has VITE_API_URL (the build stops without it). The local fallback
+ * exists only in development, so a deployed site contains no address of anybody's own computer.
+ */
+export const API_URL = configured || (import.meta.env.DEV ? 'http://localhost:4340' : '');
 
 /** A failed request. `fields` maps a form field to its problem; `code` is stable and safe to branch on. */
 export class ApiError extends Error {

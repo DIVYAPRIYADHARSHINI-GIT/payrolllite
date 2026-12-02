@@ -31,8 +31,12 @@ services:
       - key: CORS_ORIGINS
         value: https://payrolllite.vercel.app
       # How many proxies sit in front of the service; decides whose address the rate limits count.
+      # A request reaches a Render web service through Cloudflare and Render's own proxies, and
+      # arrives with three forwarded addresses (visitor, Cloudflare, Render). With a lower number
+      # every visitor would be counted as one address. Check it after a deploy: sign in as HR Admin
+      # and open GET /api/system/connection; "clientAddress" must be your own public address.
       - key: TRUST_PROXY_HOPS
-        value: "1"
+        value: "3"
       # Loads the demo company into an empty database and shows the demo logins on the sign-in page.
       - key: DEMO_MODE
         value: "true"

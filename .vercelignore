@@ -1,0 +1,11 @@
+# The web app on Vercel is a static site built from frontend/ (with the shared API types).
+# Everything else stays out of the upload: the API runs on Render, not here.
+/*
+!/frontend
+!/shared
+!/vercel.json
+frontend/dist
+frontend/node_modules
+.env
+.env.*
+!.env.example

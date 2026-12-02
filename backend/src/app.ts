@@ -42,7 +42,7 @@ export function createApp(): Express {
   const app = express();
   app.disable('x-powered-by');
   app.set('etag', false);
-  // How many proxies to trust for the caller's address (1 on Render). A wrong value breaks the per-address rate limits.
+  // How many proxies to trust for the caller's address (3 on Render). A wrong value breaks the per-address rate limits.
   app.set('trust proxy', config.trustProxyHops);
 
   app.use(requestId);

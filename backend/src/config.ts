@@ -71,7 +71,7 @@ export type Config = {
   jwtSecret: string;
   jwtExpiresHours: number;
   corsOrigins: string[];
-  /** How many reverse proxies sit in front of the server (0 when it is reached directly, 1 on Render). */
+  /** How many reverse proxies sit in front of the server (0 when it is reached directly, 3 on Render). */
   trustProxyHops: number;
   /** Shows the demo logins on the sign-in page, protects the demo accounts and allows "Reset demo data". */
   demoMode: boolean;
