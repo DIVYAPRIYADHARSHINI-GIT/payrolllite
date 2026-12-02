@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { start, type Running } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
+import { db } from '../src/db/pool.ts';
 import { payslipRepo } from '../src/db/repositories/payslip.repo.ts';
 import { setReady } from '../src/services/health.service.ts';
 import { DATABASE_URL, FIXED_NOW, makeApi, type Api } from './helpers.ts';
@@ -110,7 +111,7 @@ describe('signing in and permissions', () => {
     ok(await api.get('/api/employees', `${T.hr_admin}x`), 401);
   });
 
-  it('checks the role on every route', async () => {
+  it('checks the role: spot checks by name', async () => {
     ok(await api.get('/api/employees', T.employee), 403);
     ok(await api.get('/api/payroll-runs', T.employee), 403);
     ok(await api.get('/api/audit-log', T.employee), 403);
@@ -119,10 +120,79 @@ describe('signing in and permissions', () => {
     ok(await api.get('/api/employees', T.finance));
   });
 
+  it('refuses every protected route without a token, and with a role that is not allowed', async () => {
+    const document = (await api.get('/api/openapi.json')).body;
+    const open: string[] = [];
+    let protectedRoutes = 0;
+    let refusals = 0;
+    for (const [path, operations] of Object.entries<Record<string, { 'x-roles': string | string[] }>>(document.paths)) {
+      for (const [name, operation] of Object.entries(operations)) {
+        // HTTP method names are case-sensitive: a request sent as "patch" is refused before it reaches the API.
+        const method = name.toUpperCase();
+        const label = `${method} ${path}`;
+        const roles = operation['x-roles'];
+        if (roles === 'public') {
+          open.push(label);
+          continue;
+        }
+        expect(Array.isArray(roles) && roles.length > 0, `${label} must name its roles`).toBe(true);
+        // The role check runs before the input is read, so a refused call can never change anything.
+        const address = path.replace(/\{[^}]+\}/g, '1');
+        expect((await api.request(method, address)).status, `${label} without a token`).toBe(401);
+        for (const role of ['hr_admin', 'finance', 'employee']) {
+          if (roles.includes(role)) continue;
+          const refused = await api.request(method, address, T[role]);
+          expect(refused.status, `${label} as ${role}`).toBe(403);
+          expect(refused.body.error.code).toBe('forbidden');
+          refusals += 1;
+        }
+        protectedRoutes += 1;
+      }
+    }
+    // Nothing else may ever be reachable without signing in.
+    expect(open.sort()).toEqual(['GET /api/config', 'GET /api/health', 'GET /api/openapi.json', 'POST /api/auth/login']);
+    expect(protectedRoutes).toBe(62);
+    expect(refusals).toBeGreaterThan(70);
+  });
+
+  it('documents every route: path parameters and request bodies are described', async () => {
+    const document = (await api.get('/api/openapi.json')).body;
+    let bodies = 0;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    for (const [path, operations] of Object.entries<Record<string, any>>(document.paths)) {
+      for (const [method, operation] of Object.entries(operations)) {
+        const label = `${method.toUpperCase()} ${path}`;
+        expect(operation.summary, `${label}: summary`).toBeTruthy();
+        for (const [, name] of path.matchAll(/\{([^}]+)\}/g)) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const found = (operation.parameters ?? []).some((parameter: any) => parameter.in === 'path' && parameter.name === name && parameter.required === true);
+          expect(found, `${label}: path parameter "${name}"`).toBe(true);
+        }
+        if (!operation.requestBody) continue;
+        const schema = operation.requestBody.content['application/json'].schema;
+        expect(schema.type, `${label}: request body`).toBe('object');
+        expect(Object.keys(schema.properties ?? {}).length, `${label}: fields of the request body`).toBeGreaterThan(0);
+        bodies += 1;
+      }
+    }
+    expect(bodies).toBeGreaterThan(20);
+  });
+
   it('never stores passwords in an answer', async () => {
     const r = await api.get('/api/users', T.hr_admin);
     ok(r);
     expect(JSON.stringify(r.body)).not.toMatch(/password|scrypt/i);
+  });
+
+  it('keeps passwords only as salted hashes', async () => {
+    const rows = await db.many<{ email: string; password_hash: string }>('select email, password_hash from users order by id');
+    expect(rows.length).toBeGreaterThanOrEqual(5);
+    for (const row of rows) {
+      expect(row.password_hash, row.email).toMatch(/^scrypt\$\d+\$\d+\$\d+\$[A-Za-z0-9_-]{16,}\$[A-Za-z0-9_-]{40,}$/);
+      expect(row.password_hash).not.toMatch(/Admin@12345|Finance@12345|Employee@12345/);
+    }
+    // The three people who share the password Employee@12345 still have three different hashes (a salt each).
+    expect(new Set(rows.map((row) => row.password_hash)).size).toBe(rows.length);
   });
 });
 
@@ -434,5 +504,44 @@ describe('reports, dashboard and audit log', () => {
     const csv = await api.get('/api/audit-log/export?action=approve', T.hr_admin);
     ok(csv);
     expect((csv.body as Buffer).toString('utf8')).toContain('Approved the November 2026 payroll');
+  });
+});
+
+describe('correction requests', () => {
+  it('names an empty subject, and empty details, as required', async () => {
+    const r = await api.post('/api/me/requests', T.employee, { category: 'salary', subject: '', details: '' });
+    ok(r, 400);
+    expect(r.body.error.fields).toMatchObject({ subject: 'Subject is required.', details: 'Details is required.' });
+    const short = await api.post('/api/me/requests', T.employee, { category: 'salary', subject: 'ab', details: 'Long enough details.' });
+    ok(short, 400);
+    expect(short.body.error.fields.subject).toBe('Subject must be at least 3 characters.');
+  });
+
+  it('lets HR put a request in review without a response, but not close it without one', async () => {
+    const list = await api.get('/api/requests?status=open', T.hr_admin);
+    ok(list);
+    const request = list.body.requests[0];
+    expect(request).toBeTruthy();
+    const review = await api.patch(`/api/requests/${request.id}`, T.hr_admin, { status: 'in_review', response: '' });
+    ok(review);
+    expect(review.body.request).toMatchObject({ status: 'in_review', response: null });
+    const close = await api.patch(`/api/requests/${request.id}`, T.hr_admin, { status: 'resolved', response: '' });
+    ok(close, 400);
+    expect(close.body.error.fields.response).toBe('Write a short response for the employee before closing the request.');
+    const number = await api.patch(`/api/requests/${request.id}`, T.hr_admin, { status: 'resolved', response: 'Paid into account 123456789012.' });
+    ok(number, 400);
+    expect(number.body.error.fields.response).toMatch(/never stores full bank account/);
+    const closed = await api.patch(`/api/requests/${request.id}`, T.hr_admin, { status: 'resolved', response: 'Corrected in the next payroll.' });
+    ok(closed);
+    expect(closed.body.request).toMatchObject({ status: 'resolved', response: 'Corrected in the next payroll.' });
+    const again = await api.patch(`/api/requests/${request.id}`, T.hr_admin, { status: 'rejected', response: 'Changed my mind' });
+    ok(again, 409);
+    expect(again.body.error.code).toBe('request_closed');
+  });
+
+  it('names an empty department code as required', async () => {
+    const r = await api.post('/api/departments', T.hr_admin, { code: '', name: '' });
+    ok(r, 400);
+    expect(r.body.error.fields).toMatchObject({ code: 'Code is required.', name: 'Name is required.' });
   });
 });

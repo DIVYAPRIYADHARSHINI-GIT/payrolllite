@@ -1,0 +1,559 @@
+@import 'tailwindcss';
+
+/* Colours are CSS variables with a light and a dark value. Tailwind utilities such as
+   bg-surface, text-muted and border-line read them, so every screen follows the theme. */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-hover: var(--hover);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-solid: var(--accent-solid);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-on-accent: var(--on-accent);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-ink: var(--success-ink);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-ink: var(--warning-ink);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-ink: var(--danger-ink);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-ink: var(--info-ink);
+  --shadow-card: var(--elev-card);
+  --shadow-pop: var(--elev-pop);
+}
+
+:root {
+  color-scheme: light;
+  --canvas: #f5f6f8;
+  --surface: #ffffff;
+  --sunken: #f1f3f6;
+  --hover: #f3f4f7;
+  --ink: #111827;
+  --muted: #4b5563;
+  --subtle: #5f6b7a;
+  --line: #e4e7ec;
+  --line-strong: #cfd4dc;
+  --accent: #4338ca;
+  --accent-solid: #4338ca;
+  --accent-solid-hover: #3730a3;
+  --accent-soft: #eef2ff;
+  --accent-ink: #3730a3;
+  --on-accent: #ffffff;
+  --success: #047857;
+  --success-soft: #ecfdf5;
+  --success-ink: #065f46;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --warning-ink: #92400e;
+  --danger: #b91c1c;
+  --danger-solid: #b91c1c;
+  --danger-solid-hover: #991b1b;
+  --danger-soft: #fef2f2;
+  --danger-ink: #991b1b;
+  --info: #1d4ed8;
+  --info-soft: #eff6ff;
+  --info-ink: #1e40af;
+  --focus: #4f46e5;
+  --backdrop: rgb(15 23 42 / 0.45);
+  --elev-card: 0 1px 2px rgb(16 24 40 / 0.05);
+  --elev-pop: 0 12px 32px rgb(16 24 40 / 0.16), 0 2px 6px rgb(16 24 40 / 0.08);
+  --chart-1: #4f46e5;
+  --chart-2: #0d9488;
+  --chart-3: #d97706;
+  --chart-4: #db2777;
+  --chart-5: #0284c7;
+  --chart-6: #65a30d;
+  --chart-7: #7c3aed;
+  --chart-8: #64748b;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #0e131f;
+  --surface: #161c2b;
+  --sunken: #111726;
+  --hover: #1d2536;
+  --ink: #e8ecf4;
+  --muted: #b6bfce;
+  --subtle: #94a0b3;
+  --line: #273146;
+  --line-strong: #3a4660;
+  --accent: #a5b4fc;
+  --accent-solid: #4f46e5;
+  --accent-solid-hover: #5b52e8;
+  --accent-soft: #20264a;
+  --accent-ink: #c7d2fe;
+  --on-accent: #ffffff;
+  --success: #34d399;
+  --success-soft: #0f2a23;
+  --success-ink: #6ee7b7;
+  --warning: #fbbf24;
+  --warning-soft: #2c2311;
+  --warning-ink: #fcd34d;
+  --danger: #f87171;
+  --danger-solid: #dc2626;
+  --danger-solid-hover: #c81e1e;
+  --danger-soft: #331a1d;
+  --danger-ink: #fca5a5;
+  --info: #60a5fa;
+  --info-soft: #15253f;
+  --info-ink: #93c5fd;
+  --focus: #a5b4fc;
+  --backdrop: rgb(3 7 18 / 0.65);
+  --elev-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --elev-pop: 0 14px 36px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.35);
+  --chart-1: #818cf8;
+  --chart-2: #2dd4bf;
+  --chart-3: #fbbf24;
+  --chart-4: #f472b6;
+  --chart-5: #38bdf8;
+  --chart-6: #a3e635;
+  --chart-7: #c084fc;
+  --chart-8: #94a3b8;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-gutter: stable;
+  }
+  /* The page behind an open dialog does not scroll. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+}
+
+@layer components {
+  /* ---- buttons ---------------------------------------------------------------------------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+    padding: 0 0.875rem;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    text-decoration: none;
+    transition:
+      background-color 0.12s ease,
+      border-color 0.12s ease,
+      color 0.12s ease;
+  }
+  .btn:disabled,
+  .btn[aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .btn-sm {
+    min-height: 1.875rem;
+    padding: 0 0.625rem;
+    gap: 0.375rem;
+    border-radius: 0.4375rem;
+    font-size: 0.8125rem;
+  }
+  .btn-primary {
+    background: var(--accent-solid);
+    color: var(--on-accent);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-solid-hover);
+  }
+  .btn-secondary {
+    background: var(--surface);
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .btn-danger {
+    background: var(--danger-solid);
+    color: #ffffff;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: var(--danger-solid-hover);
+  }
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.5rem;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .icon-btn:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .icon-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* ---- form fields ------------------------------------------------------------------------ */
+  .field-label {
+    display: block;
+    margin-bottom: 0.3125rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .field-hint {
+    margin-top: 0.3125rem;
+    font-size: 0.75rem;
+    color: var(--subtle);
+  }
+  .field-error {
+    margin-top: 0.3125rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--danger);
+  }
+  .input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.25rem;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.875rem;
+    line-height: 1.35;
+  }
+  .input::placeholder {
+    color: var(--subtle);
+    opacity: 1;
+  }
+  .input:hover:not(:disabled) {
+    border-color: var(--subtle);
+  }
+  .input:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 0;
+    border-color: var(--focus);
+  }
+  .input[aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+  .input:disabled,
+  .input[readonly] {
+    background: var(--sunken);
+    color: var(--muted);
+  }
+  textarea.input {
+    min-height: 5.5rem;
+    padding: 0.5rem 0.75rem;
+    resize: vertical;
+  }
+  select.input {
+    appearance: none;
+    padding-right: 2rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237b8494' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.625rem center;
+  }
+  .input-sm {
+    min-height: 1.875rem;
+    padding: 0.1875rem 0.5rem;
+    font-size: 0.8125rem;
+    border-radius: 0.4375rem;
+  }
+  .checkbox {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    accent-color: var(--accent-solid);
+  }
+
+  /* ---- surfaces --------------------------------------------------------------------------- */
+  .card {
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    box-shadow: var(--elev-card);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: 1.375rem;
+    padding: 0 0.5rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .badge-neutral {
+    background: var(--sunken);
+    color: var(--muted);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .badge-accent {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+  .badge-success {
+    background: var(--success-soft);
+    color: var(--success-ink);
+  }
+  .badge-warning {
+    background: var(--warning-soft);
+    color: var(--warning-ink);
+  }
+  .badge-danger {
+    background: var(--danger-soft);
+    color: var(--danger-ink);
+  }
+  .badge-info {
+    background: var(--info-soft);
+    color: var(--info-ink);
+  }
+
+  /* ---- tables ----------------------------------------------------------------------------- */
+  /* Put a .tbl inside <TableFrame>: on a narrow screen the table scrolls inside the frame. */
+  .tbl {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.8125rem;
+  }
+  .tbl th {
+    padding: 0.5625rem 0.75rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--sunken);
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .tbl td {
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+  }
+  .tbl tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .tbl tbody tr:hover td {
+    background: var(--hover);
+  }
+  .tbl .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .tbl tfoot td {
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 0;
+    background: var(--sunken);
+    font-weight: 600;
+  }
+  .tbl-compact th,
+  .tbl-compact td {
+    padding-top: 0.4375rem;
+    padding-bottom: 0.4375rem;
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  .link {
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: 0.25rem;
+  }
+  .link:hover {
+    text-decoration: underline;
+  }
+
+  /* ---- dialogs ---------------------------------------------------------------------------- */
+  dialog.modal {
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 0.875rem;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--elev-pop);
+    width: min(100vw - 1.5rem, 32rem);
+    max-height: min(100dvh - 1.5rem, 46rem);
+    overflow: hidden;
+  }
+  dialog.modal[data-size='sm'] {
+    width: min(100vw - 1.5rem, 26rem);
+  }
+  dialog.modal[data-size='lg'] {
+    width: min(100vw - 1.5rem, 46rem);
+  }
+  dialog.modal[data-size='xl'] {
+    width: min(100vw - 1.5rem, 62rem);
+  }
+  dialog.modal[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  dialog.modal::backdrop,
+  dialog.drawer::backdrop {
+    background: var(--backdrop);
+  }
+  /* The navigation drawer of small screens. */
+  dialog.drawer {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-right: 1px solid var(--line);
+    width: min(17.5rem, 86vw);
+    height: 100dvh;
+    max-height: none;
+    background: var(--surface);
+    color: var(--ink);
+  }
+  dialog.drawer[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .skeleton {
+    border-radius: 0.375rem;
+    background: linear-gradient(90deg, var(--sunken) 0%, var(--hover) 50%, var(--sunken) 100%);
+    background-size: 200% 100%;
+    animation: skeleton 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes skeleton {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Bigger tap targets on touch screens. */
+@media (pointer: coarse) {
+  .btn {
+    min-height: 2.75rem;
+  }
+  .btn-sm {
+    min-height: 2.5rem;
+  }
+  .icon-btn {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .input {
+    min-height: 2.75rem;
+    font-size: 1rem; /* 16px stops iOS from zooming into a focused field */
+  }
+  .input-sm {
+    min-height: 2.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Charts (Recharts draws SVG; these make it follow the theme). */
+.recharts-text {
+  fill: var(--subtle);
+}
+.recharts-cartesian-grid line {
+  stroke: var(--line);
+}
+.recharts-legend-item-text {
+  color: var(--muted) !important;
+}
+.recharts-wrapper:focus,
+.recharts-surface:focus,
+.recharts-sector:focus,
+.recharts-rectangle:focus {
+  outline: none;
+}
+
+/* A payslip is printed on white whatever the theme. */
+@media print {
+  :root,
+  :root[data-theme='dark'] {
+    color-scheme: light;
+    --canvas: #ffffff;
+    --surface: #ffffff;
+    --sunken: #f3f4f6;
+    --ink: #111827;
+    --muted: #374151;
+    --subtle: #4b5563;
+    --line: #d1d5db;
+    --line-strong: #9ca3af;
+    --elev-card: none;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

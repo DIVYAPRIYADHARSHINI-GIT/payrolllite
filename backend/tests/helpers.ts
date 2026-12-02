@@ -4,6 +4,8 @@
 export const DATABASE_URL = 'postgresql://payrolllite:payrolllite@localhost:54340/payrolllite_test';
 /** A second, empty database for the tests that work on the schema itself. */
 export const DATABASE_URL_2 = 'postgresql://payrolllite:payrolllite@localhost:54340/payrolllite_test2';
+/** A third, empty database for the rate-limit tests, which run a server without demo data. */
+export const DATABASE_URL_3 = 'postgresql://payrolllite:payrolllite@localhost:54340/payrolllite_test3';
 
 /** The moment the tests treat as "now": 30 November 2026, 10:30 in India. */
 export const FIXED_NOW = '2026-11-30T05:00:00Z';
@@ -27,6 +29,7 @@ export function makeApi(base: string) {
   }
   return {
     base,
+    request: call,
     get: (path: string, token?: string | null) => call('GET', path, token),
     post: (path: string, token?: string | null, body?: unknown) => call('POST', path, token, body),
     put: (path: string, token?: string | null, body?: unknown) => call('PUT', path, token, body),

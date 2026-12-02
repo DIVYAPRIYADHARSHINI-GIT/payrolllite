@@ -120,7 +120,8 @@ export const zLine = (label: string, min: number, max: number) =>
   z
     .string({ error: `${label} is required.` })
     .trim()
-    .min(min, min <= 1 ? `${label} is required.` : `${label} must be at least ${min} characters.`)
+    .min(1, `${label} is required.`)
+    .min(min, `${label} must be at least ${min} characters.`)
     .max(max, `${label} must be at most ${max} characters.`)
     .regex(SINGLE_LINE, `${label} contains characters that are not allowed.`);
 
@@ -139,7 +140,8 @@ export const zText = (label: string, min: number, max: number) =>
   z
     .string({ error: `${label} is required.` })
     .trim()
-    .min(min, min <= 1 ? `${label} is required.` : `${label} must be at least ${min} characters.`)
+    .min(1, `${label} is required.`)
+    .min(min, `${label} must be at least ${min} characters.`)
     .max(max, `${label} must be at most ${max} characters.`)
     .regex(MULTI_LINE, `${label} contains characters that are not allowed.`);
 
@@ -151,6 +153,7 @@ export const zEmail = (label = 'Email') =>
     .string({ error: `${label} is required.` })
     .trim()
     .toLowerCase()
+    .min(1, `${label} is required.`)
     .max(254, `${label} is too long.`)
     .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, `Enter a valid email address.`);
 
@@ -196,6 +199,15 @@ export const FULL_NUMBER_MESSAGE = 'Remove the long number. For safety, PayrollL
 
 /** Multi-line free text that must not contain a full bank account or identity number. */
 export const zSafeText = (label: string, min: number, max: number) => zText(label, min, max).refine((value) => !looksLikeFullNumber(value), FULL_NUMBER_MESSAGE);
+
+/** The same, but the text may be left empty. */
+export const zOptionalSafeText = (label: string, max: number) =>
+  z
+    .string({ error: `${label} must be text.` })
+    .trim()
+    .max(max, `${label} must be at most ${max} characters.`)
+    .regex(MULTI_LINE, `${label} contains characters that are not allowed.`)
+    .refine((value) => !looksLikeFullNumber(value), FULL_NUMBER_MESSAGE);
 
 /** Optional one-line note that must not contain a full bank account or identity number. */
 export const zSafeNote = (label: string, max: number) =>

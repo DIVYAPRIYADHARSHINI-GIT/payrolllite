@@ -22,6 +22,7 @@
   "devDependencies": {
     "axe-core": "^4.14.1",
     "embedded-postgres": "18.7.0-beta.19",
+    "pdfjs-dist": "^6.5.438",
     "puppeteer-core": "^25.19.0"
   }
 }

@@ -17,6 +17,7 @@ import {
   zLine,
   zOptionalDate,
   zOptionalLine,
+  zOptionalSafeText,
   zPage,
   zPageSize,
   zPaise,
@@ -60,6 +61,7 @@ const departmentFields = {
     .string({ error: 'Code is required.' })
     .trim()
     .toUpperCase()
+    .min(1, 'Code is required.')
     .regex(/^[A-Z][A-Z0-9]{1,7}$/, 'Code must be 2 to 8 capital letters or digits, starting with a letter.'),
   name: zLine('Name', 2, 60),
 };
@@ -139,6 +141,7 @@ export const componentCreateBody = z.strictObject({
     .string({ error: 'Code is required.' })
     .trim()
     .toUpperCase()
+    .min(1, 'Code is required.')
     .regex(/^[A-Z][A-Z0-9_]{1,19}$/, 'Code must be 2 to 20 capital letters, digits or underscores, starting with a letter.'),
   kind: zEnum('Kind', ['earning', 'deduction']),
   statutory: zEnum('Statutory type', ['pf', 'pt', 'tds']).nullable().optional(),
@@ -230,13 +233,14 @@ export const mySummaryQuery = z.object({
 export const requestCreateBody = z.strictObject({
   category: zEnum('Category', ['attendance', 'salary', 'deduction', 'tax', 'bank', 'personal', 'other']),
   period: zPeriod().nullable().optional(),
-  subject: zSafeNote('Subject', 120).min(3, 'Subject must be at least 3 characters.'),
+  subject: zSafeNote('Subject', 120).min(1, 'Subject is required.').min(3, 'Subject must be at least 3 characters.'),
   details: zSafeText('Details', 10, 2000),
 });
 export const requestListQuery = z.object({ status: zEnum('Status', ['open', 'in_review', 'resolved', 'rejected']).optional() });
 export const requestUpdateBody = z.strictObject({
   status: zEnum('Status', ['open', 'in_review', 'resolved', 'rejected']),
-  response: zSafeText('Response', 3, 1000).nullable().optional(),
+  // May be empty while a request is in review. The service asks for one when a request is closed.
+  response: zOptionalSafeText('Response', 1000).nullable().optional(),
 });
 export type MySummaryQuery = z.output<typeof mySummaryQuery>;
 export type RequestCreateBody = z.output<typeof requestCreateBody>;

@@ -62,7 +62,8 @@ export function createApp(): Express {
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
       allowedHeaders: ['Authorization', 'Content-Type'],
       exposedHeaders: ['Content-Disposition', 'X-Request-Id', 'RateLimit', 'RateLimit-Policy', 'Retry-After'],
-      maxAge: 600,
+      // How long a browser may remember the answer to its permission check (Chrome allows up to 2 hours).
+      maxAge: 7200,
     }),
   );
 

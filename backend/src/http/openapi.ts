@@ -59,6 +59,8 @@ function operation(route: RouteSpec): Json {
     description: [route.description, roles].filter(Boolean).join('\n\n'),
     operationId: `${route.method}${route.path.replace(/[^A-Za-z0-9]+(.)?/g, (_match, next: string | undefined) => (next ? next.toUpperCase() : ''))}`,
     security: secure ? [{ bearerAuth: [] }] : [],
+    // Who may call the route: 'public', or the list of roles. Read by the automated permission test.
+    'x-roles': route.roles,
     responses,
   };
   const params = [...parameters(route.params, 'path'), ...parameters(route.query, 'query')];

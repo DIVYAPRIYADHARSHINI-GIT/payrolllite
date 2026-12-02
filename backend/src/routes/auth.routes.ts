@@ -12,9 +12,9 @@ export function authRoutes(r: Registry, limits: Limits): void {
     tag: 'Auth',
     summary: 'Sign in',
     description: 'Returns a token and the signed-in account. Send the token with every other request as `Authorization: Bearer <token>`.',
-    limits: [limits.login],
+    limits: [limits.loginAddress, limits.login],
     body: loginBody,
-    errors: { 401: 'The email or password is not correct.', 403: 'The account has been deactivated.' },
+    errors: { 401: 'The email or password is not correct.', 403: 'The account has been deactivated.', 429: 'Too many failed sign-in attempts: 10 for one account, or 60 from one network address, in 15 minutes.' },
     handler: c.login,
   });
   r.secure({ method: 'get', path: '/auth/me', tag: 'Auth', summary: 'The signed-in account', roles: EVERYONE, handler: c.me });

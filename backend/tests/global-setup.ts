@@ -14,6 +14,7 @@ export default async function setup(): Promise<() => Promise<void>> {
   await pg.start();
   await pg.createDatabase('payrolllite_test');
   await pg.createDatabase('payrolllite_test2');
+  await pg.createDatabase('payrolllite_test3');
   return async () => {
     await pg.stop();
   };

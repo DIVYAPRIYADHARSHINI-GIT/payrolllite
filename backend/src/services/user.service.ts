@@ -53,7 +53,7 @@ export async function createUser(svc: Svc, input: UserCreate): Promise<UserAdmin
       entityType: 'user',
       entityId: id,
       entityLabel: input.fullName,
-      summary: `Added a ${ROLE_LABEL[input.role]} login for ${input.fullName} (${input.email})${linked ? `, linked to ${linked}` : ''}`,
+      summary: `Added a login for ${input.fullName} (${input.email}) with the role ${ROLE_LABEL[input.role]}${linked ? `, linked to ${linked}` : ''}`,
     });
     return userAdminDto(await requireUser(id));
   });
