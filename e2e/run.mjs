@@ -343,6 +343,12 @@ async function runSuite() {
     const runs = (await call('GET', '/payroll-runs', await token('hr_admin'))).body.runs;
     ok(runs.length === 4 && runs[0].status === 'locked' && runs.slice(1).every((run) => run.status === 'released'), runs.map((run) => `${run.period} ${run.status}`).join(', '));
   });
+  await check('after the reset, everybody at a demo login is still signed in', async () => {
+    for (const [page, route, title] of [[hr, '/employees', 'Employees'], [fin, '/payroll', 'Payroll runs'], [emp, '/my', 'My pay']]) {
+      await open(page, route);
+      ok((await where(page)) === route && (await h1(page)) === title, `${route} showed ${await where(page)} ("${await h1(page)}"): ${(await bodyText(page)).replace(/\s+/g, ' ').slice(0, 120)}`);
+    }
+  });
 
   // What the rest of the run works with.
   const tok = { hr_admin: await token('hr_admin'), finance: await token('finance'), employee: await token('employee') };

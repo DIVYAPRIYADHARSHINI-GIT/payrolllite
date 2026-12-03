@@ -26,7 +26,8 @@ export function systemRoutes(r: Registry, limits: Limits): void {
     path: '/demo/reset',
     tag: 'System',
     summary: 'Put the demo data back to its starting state',
-    description: 'Only while demo mode is on. Everything is removed and the demo company is loaded again, in one transaction. Logins and records that were added by hand are removed with it.',
+    description:
+      'Only while demo mode is on. Everything is removed and the demo company is loaded again, in one transaction. Logins and records that were added by hand are removed with it. People who are signed in to a demo login stay signed in.',
     roles: HR,
     limits: [limits.reset],
     errors: { 403: 'Demo mode is off.' },

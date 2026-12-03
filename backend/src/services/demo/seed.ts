@@ -294,6 +294,10 @@ export async function resetDemo(svc: Svc): Promise<DemoResetResponse> {
   if (!cfg().demoMode) throw forbidden('The data can only be reset while demo mode is on.');
   return tx(async () => {
     await db.query('select pg_advisory_xact_lock($1)', [SEED_LOCK]);
+    // The demo logins are the same people before and after, so whoever is signed in to one stays
+    // signed in: the session counter of each demo account is carried over. (Without this, the
+    // person who asked for the reset was signed out whenever that counter was not zero.)
+    const sessions = await db.many<{ email: string; token_version: number }>('select lower(email) as email, token_version from users where is_demo');
     // TRUNCATE is the one way past the guards on locked runs and on the audit log, and it is used
     // nowhere else. "restart identity" also restarts the employee codes.
     await db.query(
@@ -303,6 +307,9 @@ export async function resetDemo(svc: Svc): Promise<DemoResetResponse> {
        restart identity cascade`,
     );
     const counts = await loadDemo(svc.now);
+    for (const session of sessions) {
+      await db.run('update users set token_version = $2 where is_demo and lower(email) = $1', [session.email, session.token_version]);
+    }
     // The person's own login may not exist any more, so the entry is written by the system.
     await record({ actor: SYSTEM_ACTOR, now: svc.now }, { action: 'reset', entityType: 'demo_data', entityLabel: 'Demo data', summary: `Reset the demo data to its starting state (asked for by ${svc.actor.name})` });
     const done: DemoResetResponse = { ok: true, ...counts };

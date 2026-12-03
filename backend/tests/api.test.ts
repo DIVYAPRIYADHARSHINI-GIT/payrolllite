@@ -552,6 +552,41 @@ describe('correction requests', () => {
   });
 });
 
+describe('demo reset', () => {
+  it('puts the demo company back, keeps the people at the demo logins signed in, and removes logins added by hand', async () => {
+    // As in a database that was upgraded from an earlier version: the session counter of its demo
+    // accounts is higher than that of a newly created account.
+    await db.query('update users set token_version = token_version + 3 where is_demo');
+    ok(await api.get('/api/auth/me', T.hr_admin), 401);
+    const hr = await api.post('/api/auth/demo-login', null, { role: 'hr_admin' });
+    ok(hr);
+    const finance = await api.post('/api/auth/demo-login', null, { role: 'finance' });
+    ok(finance);
+    const own = { email: 'own.login@example.com', password: newPassword() };
+    ok(await api.post('/api/users', hr.body.token, { email: own.email, fullName: 'Own Login', role: 'finance', password: own.password }), 201);
+    const ownSession = await api.post('/api/auth/login', null, own);
+    ok(ownSession);
+
+    const reset = await api.post('/api/demo/reset', hr.body.token, {});
+    ok(reset);
+    expect(reset.body).toMatchObject({ ok: true, employees: 25, runs: 4 });
+
+    // The person who asked for the reset, and a colleague at another demo login, are still signed in as themselves.
+    const me = await api.get('/api/auth/me', hr.body.token);
+    ok(me);
+    expect(me.body.user).toMatchObject({ email: ME.hr_admin.email, role: 'hr_admin', isDemo: true });
+    const runs = await api.get('/api/payroll-runs', finance.body.token);
+    ok(runs);
+    expect(runs.body.runs.map((x: { period: string; status: string }) => `${x.period} ${x.status}`)).toEqual(['2026-11 locked', '2026-10 released', '2026-09 released', '2026-08 released']);
+    // The login that was added by hand went with the data, and so did its session.
+    ok(await api.get('/api/auth/me', ownSession.body.token), 401);
+    ok(await api.post('/api/auth/login', null, own), 401);
+    const audit = await api.get('/api/audit-log?action=reset', hr.body.token);
+    ok(audit);
+    expect(audit.body.entries[0].summary).toBe(`Reset the demo data to its starting state (asked for by ${ME.hr_admin.fullName})`);
+  });
+});
+
 // Last in this file: it restarts the server with other settings on the same database.
 describe('demo mode switched off on a database that holds the demo company', () => {
   it('closes the demo sign-in, and creates an HR Admin login from the environment so that somebody can still get in', async () => {
@@ -590,7 +625,7 @@ describe('demo mode switched off on a database that holds the demo company', () 
     expect(signedIn.body.user).toMatchObject({ role: 'hr_admin', isDemo: false });
     const employees = await api.get('/api/employees?pageSize=1', signedIn.body.token);
     ok(employees);
-    expect(employees.body.total).toBe(26);
+    expect(employees.body.total).toBe(25);
   });
 
   it('does not create the login a second time', async () => {
