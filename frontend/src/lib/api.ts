@@ -114,8 +114,9 @@ export type RequestOptions = {
 
 const SLOW_AFTER_MS = 3_000;
 // How long a request that is safe to repeat keeps trying while the server does not answer.
-// Waking the sleeping free server was measured at about 2 minutes 40 seconds, so this is roomy on
-// purpose: giving up after 90 seconds showed "PayrollLite could not start" to a patient visitor.
+// Waking the sleeping free server took 18 seconds on one measured visit and more than 90 seconds
+// on another, so this is roomy on purpose: giving up after 90 seconds showed "PayrollLite could
+// not start" to a patient visitor.
 const GIVE_UP_AFTER_MS = 240_000;
 const RENEW_WHEN_LEFT_MS = 60 * 60_000;
 
