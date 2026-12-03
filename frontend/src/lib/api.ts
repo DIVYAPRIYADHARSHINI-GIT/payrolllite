@@ -81,8 +81,8 @@ export function onSessionEnded(handler: ((message: string) => void) | null): voi
 
 // ---- "the server is waking up" -------------------------------------------------------------
 
-// The API runs on a free plan that sleeps when idle; the first request afterwards can take up to
-// a minute. Screens subscribe to this to show a notice instead of looking frozen.
+// The API runs on a free plan that sleeps when idle; the first request afterwards can take a few
+// minutes. Screens subscribe to this to show a notice instead of looking frozen.
 let slowRequests = 0;
 const slowListeners = new Set<() => void>();
 
@@ -113,7 +113,10 @@ export type RequestOptions = {
 };
 
 const SLOW_AFTER_MS = 3_000;
-const GIVE_UP_AFTER_MS = 90_000;
+// How long a request that is safe to repeat keeps trying while the server does not answer.
+// Waking the sleeping free server was measured at about 2 minutes 40 seconds, so this is roomy on
+// purpose: giving up after 90 seconds showed "PayrollLite could not start" to a patient visitor.
+const GIVE_UP_AFTER_MS = 240_000;
 const RENEW_WHEN_LEFT_MS = 60 * 60_000;
 
 function address(path: string, query?: Query): string {

@@ -74,7 +74,7 @@ export function ServerNotice() {
       <p className="pointer-events-auto flex max-w-xl items-start gap-2.5 rounded-lg border border-line bg-surface px-3.5 py-2.5 text-[13px] shadow-pop">
         <Spinner className="mt-0.5 text-accent" />
         <span>
-          <strong className="font-semibold">Waking up the server…</strong> It sleeps when nobody has used it for a while, so the first request can take up to a minute. This page carries on by itself.
+          <strong className="font-semibold">Waking up the server…</strong> It sleeps when nobody has used it for a while, so the first request can take a few minutes. This page carries on by itself.
         </span>
       </p>
     </div>

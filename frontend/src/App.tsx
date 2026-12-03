@@ -72,7 +72,7 @@ function BootScreen({ error, retry }: { error: ApiError | null; retry: () => voi
             <Spinner className="text-accent" />
             {slow ? 'Waking up the server…' : 'Loading…'}
           </p>
-          {slow ? <p className="text-[13px] text-muted">It sleeps when nobody has used it for a while, so the first visit can take up to a minute. This page carries on by itself.</p> : null}
+          {slow ? <p className="text-[13px] text-muted">It sleeps when nobody has used it for a while, so the first visit can take a few minutes. This page carries on by itself.</p> : null}
         </div>
       )}
     </div>
@@ -150,8 +150,9 @@ function NotFound() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <ServerNotice />
       <SessionProvider prepare={prepareFirstScreen} fallback={(state) => <BootScreen {...state} />}>
+        {/* Inside the provider: before the first answer the start-up screen says the same thing itself. */}
+        <ServerNotice />
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<Login />} />
