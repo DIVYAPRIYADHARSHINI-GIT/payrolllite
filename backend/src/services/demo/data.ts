@@ -5,13 +5,6 @@ import type { AdjustmentType, DemoLogin, Gender, RequestCategory, RequestStatus,
 
 export const DEMO_DOMAIN = 'northfield.example';
 
-/** Passwords of the published demo logins. They are shown on the sign-in page while demo mode is on. */
-export const DEMO_PASSWORDS: Record<Role, string> = {
-  hr_admin: 'Admin@12345',
-  finance: 'Finance@12345',
-  employee: 'Employee@12345',
-};
-
 export const DEMO_COMPANY = {
   companyName: 'Northfield Systems Pvt. Ltd.',
   address: '4th Floor, Lakeview Tech Park, Outer Ring Road, Bengaluru 560103, Karnataka',
@@ -237,8 +230,11 @@ export const demoEmail = (name: string): string => `${slug(name)}@${DEMO_DOMAIN}
 function loginOf(role: Role, label: string): DemoLogin {
   const person = DEMO_EMPLOYEES.find((employee) => employee.login === role);
   if (!person) throw new Error(`The demo data has no ${role} login`);
-  return { role, label, name: person.name, email: demoEmail(person.name), password: DEMO_PASSWORDS[role] };
+  return { role, label, name: person.name, email: demoEmail(person.name) };
 }
 
-/** One login per role, shown on the sign-in page while demo mode is on. */
+/**
+ * One login per role, offered on the sign-in page while demo mode is on. A demo account has no
+ * password that anybody knows (see seed.ts): people enter it with POST /api/auth/demo-login.
+ */
 export const DEMO_LOGINS: DemoLogin[] = [loginOf('hr_admin', 'HR Admin'), loginOf('finance', 'Finance'), loginOf('employee', 'Employee')];

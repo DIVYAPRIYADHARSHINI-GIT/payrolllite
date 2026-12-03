@@ -82,7 +82,7 @@ export default function Account() {
 
         <Card title="Change password" description="At least 8 characters, with a letter and a number.">
           {shared ? (
-            <Alert tone="info">This is a shared demo login, so its password cannot be changed. An HR Admin can add your own login under Settings, Logins.</Alert>
+            <Alert tone="info">This is a shared demo login. It has no password: it is opened from the sign-in page with one click. An HR Admin can add your own login under Settings, Logins.</Alert>
           ) : (
             <form className="space-y-4" onSubmit={submit} noValidate>
               <FormError error={change.error} shown={['currentPassword', 'newPassword']} />

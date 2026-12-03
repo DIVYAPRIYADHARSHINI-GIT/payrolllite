@@ -50,8 +50,10 @@ const zVersion = z.number({ error: 'Run version is required. Reload the run and 
 // ---- auth ----------------------------------------------------------------------------------
 
 export const loginBody = z.strictObject({ email: zEmail(), password: zPassword('Password') });
+export const demoLoginBody = z.strictObject({ role: zEnum('Role', ROLES) });
 export const changePasswordBody = z.strictObject({ currentPassword: zPassword('Current password'), newPassword: zPassword('New password') });
 export type LoginBody = z.output<typeof loginBody>;
+export type DemoLoginBody = z.output<typeof demoLoginBody>;
 export type ChangePasswordBody = z.output<typeof changePasswordBody>;
 
 // ---- departments ---------------------------------------------------------------------------

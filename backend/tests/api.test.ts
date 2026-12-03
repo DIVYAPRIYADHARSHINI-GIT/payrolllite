@@ -6,7 +6,7 @@ import { loadConfig } from '../src/config.ts';
 import { db } from '../src/db/pool.ts';
 import { payslipRepo } from '../src/db/repositories/payslip.repo.ts';
 import { setReady } from '../src/services/health.service.ts';
-import { DATABASE_URL, FIXED_NOW, makeApi, type Api } from './helpers.ts';
+import { DATABASE_URL, FIXED_NOW, makeApi, newPassword, newSecret, type Api } from './helpers.ts';
 
 let running: Running;
 let api: Api;
@@ -30,7 +30,7 @@ beforeAll(async () => {
     NODE_ENV: 'test',
     PORT: '0',
     DATABASE_URL,
-    JWT_SECRET: 'test-secret-test-secret-test-secret-1234',
+    JWT_SECRET: newSecret(),
     DEMO_MODE: 'true',
     RATE_LIMITS: 'false',
     FAST_PASSWORD_HASH: 'true',
@@ -89,22 +89,29 @@ describe('system', () => {
 });
 
 describe('signing in and permissions', () => {
-  it('offers one demo login per role and signs each of them in', async () => {
+  it('offers one demo login per role, with no password, and signs each of them in', async () => {
     const config = await api.get('/api/config');
     ok(config);
     expect(config.body.demoMode).toBe(true);
     expect(config.body.demoLogins.map((l: { role: string }) => l.role).sort()).toEqual(['employee', 'finance', 'hr_admin']);
+    // A demo account has no password that anybody knows, so none can be published.
+    expect(JSON.stringify(config.body)).not.toMatch(/password/i);
     for (const login of config.body.demoLogins) {
-      const r = await api.post('/api/auth/login', null, { email: login.email, password: login.password });
+      const r = await api.post('/api/auth/demo-login', null, { role: login.role });
       ok(r);
-      expect(r.body.user.role).toBe(login.role);
+      expect(r.body.user).toMatchObject({ role: login.role, email: login.email, isDemo: true });
       T[login.role] = r.body.token;
       ME[login.role] = r.body.user;
     }
+    const unknown = await api.post('/api/auth/demo-login', null, { role: 'owner' });
+    ok(unknown, 400);
+    expect(unknown.body.error.fields.role).toBe('Role must be one of: hr_admin, finance, employee.');
+    ok(await api.post('/api/auth/demo-login', null, {}), 400);
+    ok(await api.post('/api/auth/demo-login', null, { role: 'hr_admin', email: ME.finance.email }), 400);
   });
 
   it('refuses a wrong password, a missing token and a forged token', async () => {
-    const wrong = await api.post('/api/auth/login', null, { email: ME.hr_admin.email, password: 'not-the-password-1' });
+    const wrong = await api.post('/api/auth/login', null, { email: ME.hr_admin.email, password: newPassword() });
     ok(wrong, 401);
     expect(wrong.body.error.code).toBe('invalid_credentials');
     ok(await api.get('/api/employees'), 401);
@@ -150,7 +157,7 @@ describe('signing in and permissions', () => {
       }
     }
     // Nothing else may ever be reachable without signing in.
-    expect(open.sort()).toEqual(['GET /api/config', 'GET /api/health', 'GET /api/openapi.json', 'POST /api/auth/login']);
+    expect(open.sort()).toEqual(['GET /api/config', 'GET /api/health', 'GET /api/openapi.json', 'POST /api/auth/demo-login', 'POST /api/auth/login']);
     expect(protectedRoutes).toBe(62);
     expect(refusals).toBeGreaterThan(70);
   });
@@ -189,9 +196,8 @@ describe('signing in and permissions', () => {
     expect(rows.length).toBeGreaterThanOrEqual(5);
     for (const row of rows) {
       expect(row.password_hash, row.email).toMatch(/^scrypt\$\d+\$\d+\$\d+\$[A-Za-z0-9_-]{16,}\$[A-Za-z0-9_-]{40,}$/);
-      expect(row.password_hash).not.toMatch(/Admin@12345|Finance@12345|Employee@12345/);
     }
-    // The three people who share the password Employee@12345 still have three different hashes (a salt each).
+    // Every account has a salt of its own, so no two stored values are the same.
     expect(new Set(rows.map((row) => row.password_hash)).size).toBe(rows.length);
   });
 });
@@ -543,5 +549,57 @@ describe('correction requests', () => {
     const r = await api.post('/api/departments', T.hr_admin, { code: '', name: '' });
     ok(r, 400);
     expect(r.body.error.fields).toMatchObject({ code: 'Code is required.', name: 'Name is required.' });
+  });
+});
+
+// Last in this file: it restarts the server with other settings on the same database.
+describe('demo mode switched off on a database that holds the demo company', () => {
+  it('closes the demo sign-in, and creates an HR Admin login from the environment so that somebody can still get in', async () => {
+    await running.close();
+    const admin = { email: 'owner@example.com', password: newPassword() };
+    const lines: string[] = [];
+    const config = loadConfig({
+      NODE_ENV: 'test',
+      PORT: '0',
+      DATABASE_URL,
+      JWT_SECRET: newSecret(),
+      DEMO_MODE: 'false',
+      ADMIN_EMAIL: admin.email,
+      ADMIN_PASSWORD: admin.password,
+      RATE_LIMITS: 'false',
+      FAST_PASSWORD_HASH: 'true',
+      LOG_REQUESTS: 'false',
+      FIXED_NOW,
+    });
+    running = await start(config, (line) => lines.push(line));
+    api = makeApi(`http://127.0.0.1:${running.port}`);
+
+    const shown = await api.get('/api/config');
+    ok(shown);
+    expect(shown.body).toMatchObject({ demoMode: false, demoLogins: [] });
+    const demo = await api.post('/api/auth/demo-login', null, { role: 'hr_admin' });
+    ok(demo, 403);
+    expect(demo.body.error.code).toBe('demo_off');
+    // A token of the earlier server is worth nothing here: every start of the tests has its own secret.
+    ok(await api.get('/api/employees', T.hr_admin), 401);
+
+    // The demo accounts have no password that anybody knows, so without this nobody could sign in.
+    expect(lines).toContain(`[setup] created the first HR Admin login for ${admin.email}`);
+    const signedIn = await api.post('/api/auth/login', null, { email: admin.email, password: admin.password });
+    ok(signedIn);
+    expect(signedIn.body.user).toMatchObject({ role: 'hr_admin', isDemo: false });
+    const employees = await api.get('/api/employees?pageSize=1', signedIn.body.token);
+    ok(employees);
+    expect(employees.body.total).toBe(26);
+  });
+
+  it('does not create the login a second time', async () => {
+    await running.close();
+    const lines: string[] = [];
+    const config = loadConfig({ NODE_ENV: 'test', PORT: '0', DATABASE_URL, JWT_SECRET: newSecret(), DEMO_MODE: 'false', ADMIN_EMAIL: 'second.owner@example.com', ADMIN_PASSWORD: newPassword(), RATE_LIMITS: 'false', FAST_PASSWORD_HASH: 'true', LOG_REQUESTS: 'false', FIXED_NOW });
+    running = await start(config, (line) => lines.push(line));
+    expect(lines.filter((line) => line.startsWith('[setup]'))).toEqual([]);
+    const admins = await db.one<{ n: number }>("select count(*) as n from users where role = 'hr_admin' and not is_demo");
+    expect(admins?.n).toBe(1);
   });
 });

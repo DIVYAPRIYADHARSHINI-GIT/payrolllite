@@ -52,6 +52,8 @@ export type Limits = {
   login: RequestHandler;
   /** Failed sign-in attempts from one network address, whatever the account. */
   loginAddress: RequestHandler;
+  /** Demo sign-ins (which need no password), per network address. */
+  demoLogin: RequestHandler;
   /** Password changes and resets, per person. */
   password: RequestHandler;
   /** Changes to data, per person. */
@@ -73,6 +75,7 @@ export function buildLimits(): Limits {
     api: limiter({ windowMs: 60_000, max: 600, message: 'Too many requests. Please wait a minute and try again.' }),
     login: limiter({ windowMs: 15 * 60_000, max: 10, by: 'login', failedOnly: true, message: 'Too many failed sign-in attempts for this account. Please wait 15 minutes and try again.' }),
     loginAddress: limiter({ windowMs: 15 * 60_000, max: 60, failedOnly: true, message: 'Too many failed sign-in attempts from your network. Please wait 15 minutes and try again.' }),
+    demoLogin: limiter({ windowMs: 60_000, max: 60, message: 'Too many demo sign-ins. Please wait a minute and try again.' }),
     password: limiter({ windowMs: 15 * 60_000, max: 10, by: 'user', message: 'Too many password attempts. Please wait 15 minutes and try again.' }),
     write: limiter({ windowMs: 60_000, max: 120, by: 'user', message: 'You are making changes very quickly. Please wait a moment and try again.' }),
     download: limiter({ windowMs: 5 * 60_000, max: 60, by: 'user', message: 'Too many downloads in a short time. Please wait a few minutes and try again.' }),

@@ -10,6 +10,7 @@
 // Nothing is installed on the computer: the database is an npm package and its data lives in this folder.
 // The database, the API and the web app all listen on this computer only (localhost), not on the network.
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,9 +32,23 @@ const dataDir = process.env.DEV_DB_DIR ? path.resolve(process.env.DEV_DB_DIR) : 
 if (args.has('--reset')) fs.rmSync(dataDir, { recursive: true, force: true });
 const fresh = !fs.existsSync(path.join(dataDir, 'PG_VERSION'));
 
-const pg = new EmbeddedPostgres({ databaseDir: dataDir, port: PG_PORT, user: 'payrolllite', password: 'payrolllite', persistent: true, onLog: () => undefined, onError: () => undefined });
+// The password of the local database and the secret that signs the local login tokens are made
+// when the database is created and kept beside it (in .devdb/, which is never committed).
+// No password or secret is written in this file.
+const secretsFile = path.join(dataDir, 'dev-secrets.json');
+if (!fresh && !fs.existsSync(secretsFile)) {
+  console.error('[dev] This local database was created by an earlier version of this script, which used a fixed password.');
+  console.error('[dev] Run "node tools/dev.mjs --reset" once. It deletes the local database and loads the demo data again.');
+  process.exit(1);
+}
+const secrets = fresh ? { databasePassword: randomBytes(18).toString('base64url'), tokenSecret: randomBytes(32).toString('hex') } : JSON.parse(fs.readFileSync(secretsFile, 'utf8'));
+
+const pg = new EmbeddedPostgres({ databaseDir: dataDir, port: PG_PORT, user: 'payrolllite', password: secrets.databasePassword, persistent: true, onLog: () => undefined, onError: () => undefined });
 try {
-  if (fresh) await pg.initialise();
+  if (fresh) {
+    await pg.initialise();
+    fs.writeFileSync(secretsFile, `${JSON.stringify(secrets, null, 2)}\n`, { mode: 0o600 });
+  }
   await pg.start();
   if (fresh) await pg.createDatabase('payrolllite');
 } catch (err) {
@@ -81,9 +96,9 @@ const apiEnv = {
   ...process.env,
   NODE_ENV: process.env.NODE_ENV ?? 'development',
   PORT: String(API_PORT),
-  DATABASE_URL: `postgresql://payrolllite:payrolllite@localhost:${PG_PORT}/payrolllite`,
-  // For local development only. A deployed server gets a random secret from its host.
-  JWT_SECRET: process.env.JWT_SECRET ?? 'local-development-only-secret-not-for-production',
+  DATABASE_URL: `postgresql://payrolllite:${secrets.databasePassword}@localhost:${PG_PORT}/payrolllite`,
+  // Made for this computer's local database only. A deployed server gets its own secret from its host.
+  JWT_SECRET: process.env.JWT_SECRET ?? secrets.tokenSecret,
   CORS_ORIGINS: process.env.CORS_ORIGINS ?? `http://localhost:${WEB_PORT}`,
   DEMO_MODE: process.env.DEMO_MODE ?? 'true',
 };

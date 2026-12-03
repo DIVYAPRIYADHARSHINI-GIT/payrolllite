@@ -47,7 +47,8 @@ export type HealthResponse = {
   time: string;
 };
 
-export type DemoLogin = { role: Role; label: string; name: string; email: string; password: string };
+/** A shared demo account, offered on the sign-in page while demo mode is on. It has no password: see POST /api/auth/demo-login. */
+export type DemoLogin = { role: Role; label: string; name: string; email: string };
 
 /** How the server sees the caller's connection. Used to check the reverse-proxy setting of a deployment. */
 export type ConnectionInfo = { clientAddress: string | null; forwardedEntries: number; trustedProxyHops: number };

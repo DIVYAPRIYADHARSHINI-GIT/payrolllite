@@ -77,7 +77,7 @@ export type Config = {
   demoMode: boolean;
   /** Load the demo company into an empty database at start-up. */
   seedDemo: boolean;
-  /** The first HR Admin login, created at start-up when the database has no logins at all. */
+  /** The first HR Admin login, created at start-up when nobody can sign in as HR Admin yet. */
   adminEmail: string | null;
   adminPassword: string | null;
   adminName: string;

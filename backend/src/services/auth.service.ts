@@ -1,10 +1,10 @@
 // Signing in, the current account and password changes.
-import type { LoginResponse, MeResponse, PublicConfig, TokenResponse } from '../api.ts';
+import type { LoginResponse, MeResponse, PublicConfig, Role, TokenResponse } from '../api.ts';
 import { dummyHash, hashPassword, passwordProblem, verifyPassword } from '../auth/password.ts';
 import { issueToken } from '../auth/tokens.ts';
 import { APP_NAME, cfg, VERSION } from '../context.ts';
 import { tx } from '../db/pool.ts';
-import { userRepo } from '../db/repositories/user.repo.ts';
+import { userRepo, type UserRow } from '../db/repositories/user.repo.ts';
 import { badRequest, HttpError, unauthorized } from '../http/errors.ts';
 import type { Actor, Svc } from '../types.ts';
 import { record } from './audit.service.ts';
@@ -19,6 +19,13 @@ export function assertNotDemoAccount(isDemo: boolean): void {
   if (cfg().demoMode && isDemo) throw new HttpError(403, 'demo_protected', DEMO_PROTECTED);
 }
 
+/** Notes the sign-in and issues the token: the same answer however the person got in. */
+async function signedIn(user: UserRow, now: Date): Promise<LoginResponse> {
+  await userRepo.touchLogin(user.id, now);
+  const { token, expiresAt } = await issueToken({ userId: user.id, tokenVersion: user.token_version }, now);
+  return { token, expiresAt, user: userDto(user) };
+}
+
 export async function login(email: string, password: string, now: Date): Promise<LoginResponse> {
   const user = await userRepo.findByEmail(email);
   // An unknown email is checked against a real hash too, so the answer takes equally long
@@ -26,10 +33,22 @@ export async function login(email: string, password: string, now: Date): Promise
   const ok = await verifyPassword(password, user?.password_hash ?? (await dummyHash()));
   if (!user || !ok) throw new HttpError(401, 'invalid_credentials', 'The email or password is not correct.');
   if (!user.is_active) throw new HttpError(403, 'account_inactive', 'This account has been deactivated. Please contact your HR team.');
+  return signedIn(user, now);
+}
 
-  await userRepo.touchLogin(user.id, now);
-  const { token, expiresAt } = await issueToken({ userId: user.id, tokenVersion: user.token_version }, now);
-  return { token, expiresAt, user: userDto(user) };
+/**
+ * Signs in as the shared demo account of a role, without a password. Only while demo mode is on,
+ * and only into an account that the demo data created. A demo account has a random password that
+ * nobody knows, so this is the only way into it, and no password has to be published anywhere.
+ */
+export async function demoLogin(role: Role, now: Date): Promise<LoginResponse> {
+  if (!cfg().demoMode) throw new HttpError(403, 'demo_off', 'The demo sign-in is only available while demo mode is on.');
+  const email = DEMO_LOGINS.find((item) => item.role === role)?.email;
+  const user = email ? await userRepo.findByEmail(email) : undefined;
+  if (!user || !user.is_demo || !user.is_active || user.role !== role) {
+    throw new HttpError(404, 'demo_login_missing', 'This demo login does not exist in the current data. An HR Admin can put it back with "Reset demo data" under Settings.');
+  }
+  return signedIn(user, now);
 }
 
 export async function me(actor: Actor): Promise<MeResponse> {

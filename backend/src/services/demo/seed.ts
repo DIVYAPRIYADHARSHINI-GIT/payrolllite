@@ -5,6 +5,7 @@
 // demo data obeys every rule (validation, the run workflow, the database guards) and arrives with
 // a complete audit trail. Every id comes from the database. The months are worked out from the
 // date on which the data is loaded, so the demo always looks current.
+import { randomBytes } from 'node:crypto';
 import type { DemoResetResponse, RequestStatus } from '../../api.ts';
 import { cfg } from '../../context.ts';
 import { db, tx } from '../../db/pool.ts';
@@ -36,7 +37,6 @@ import {
   DEMO_EXIT,
   DEMO_INACTIVE,
   DEMO_MONTHS,
-  DEMO_PASSWORDS,
   DEMO_RAISES,
   DEMO_REQUESTS,
   demoEmail,
@@ -57,6 +57,13 @@ type StepTimes = { created: Date; attendance: Date; adjustments: Date; calculate
 
 const pad = (value: number): string => String(value).padStart(2, '0');
 const rupees = (amount: number): number => amount * 100;
+
+/**
+ * The password of a demo account: random, used once to create the account and then forgotten.
+ * Nobody can sign in to a demo account with a password; the demo sign-in is the only way in.
+ * (The ending makes sure the password rule, a letter and a number, is always met.)
+ */
+const unknownPassword = (): string => `${randomBytes(24).toString('base64url')}a1`;
 
 /**
  * The four demo months, oldest first. The last one is the month whose payroll would be with
@@ -160,7 +167,7 @@ async function loadDemo(now: Date): Promise<DemoCounts> {
   const actors = new Map<string, Actor>();
   for (const employee of DEMO_EMPLOYEES) {
     if (!employee.login || typeof employee.joining !== 'string') continue;
-    const user = await createUser(setup(), { email: demoEmail(employee.name), fullName: employee.name, role: employee.login, employeeId: idOf(employee.key), password: DEMO_PASSWORDS[employee.login], isDemo: true });
+    const user = await createUser(setup(), { email: demoEmail(employee.name), fullName: employee.name, role: employee.login, employeeId: idOf(employee.key), password: unknownPassword(), isDemo: true });
     actors.set(employee.key, { id: user.id, email: user.email, name: user.fullName, role: user.role, employeeId: user.employeeId, employeeCode: user.employeeCode, isDemo: user.isDemo });
   }
   const actorWith = (role: Actor['role']): Actor => {

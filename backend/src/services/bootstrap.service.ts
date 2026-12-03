@@ -18,9 +18,16 @@ export async function prepareData(config: Config, now: Date, log: (line: string)
   const added = await ensureStandardComponents(now);
   if (added > 0) log(`[setup] added ${added} built-in salary components`);
 
-  if ((await userRepo.count()) > 0) return;
+  // Somebody has to be able to manage the system. A demo account has no password that anybody
+  // knows, so it only counts while demo mode is on, when the demo sign-in is available.
+  if ((await userRepo.countUsableAdmins(config.demoMode)) > 0) return;
   if (!config.adminEmail || !config.adminPassword) {
-    log('[setup] There are no logins yet. Set ADMIN_EMAIL and ADMIN_PASSWORD to create the first HR Admin login, or DEMO_MODE=true to load the demo company.');
+    log('[setup] Nobody can sign in as HR Admin yet. Set ADMIN_EMAIL and ADMIN_PASSWORD to create the first HR Admin login, or DEMO_MODE=true to use the demo company and its demo logins.');
+    return;
+  }
+  if (await userRepo.findByEmail(config.adminEmail)) {
+    // The email belongs to a login that is deactivated, has another role, or is a demo login.
+    log(`[setup] Nobody can sign in as HR Admin, and ADMIN_EMAIL (${config.adminEmail}) is already used by a login that cannot serve as one. Choose another ADMIN_EMAIL to create the first HR Admin login.`);
     return;
   }
   try {

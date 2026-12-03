@@ -6,7 +6,7 @@ import { Alert, Button, TextField } from '../components/ui.tsx';
 import { useAction, useTitle } from '../lib/hooks.ts';
 import { useSession } from '../lib/session.tsx';
 import { mayOpen, preloadPath, warmUpHome } from '../routes.tsx';
-import type { DemoLogin } from '../types.ts';
+import type { DemoLogin, Role } from '../types.ts';
 
 const POINTS = [
   { icon: Wallet, title: 'Monthly payroll in five clear steps', text: 'Draft, preview, lock, Finance approval and release, with loss of pay and one-time adjustments calculated for you.' },
@@ -16,12 +16,12 @@ const POINTS = [
 
 export default function Login() {
   useTitle('Sign in');
-  const { user, config, notice, signIn, clearNotice } = useSession();
+  const { user, config, notice, signIn, signInDemo, clearNotice } = useSession();
   const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<Role | null>(null);
   const passwordId = useId();
 
   // While somebody reads this page, the first screen they will see is fetched in the background.
@@ -36,6 +36,11 @@ export default function Login() {
     clearNotice();
     await signIn(address, secret);
   });
+  // A demo account has no password: the server signs the visitor in as the account of the chosen role.
+  const demoSignIn = useAction(async (role: Role) => {
+    clearNotice();
+    await signInDemo(role);
+  });
 
   if (user) {
     // Back to the page that sent the person here, unless their role may not open it
@@ -46,19 +51,19 @@ export default function Login() {
 
   function submit(event: FormEvent): void {
     event.preventDefault();
-    setChosen(null);
+    demoSignIn.clear();
     void login.run(email, password);
   }
 
-  function useDemo(demo: DemoLogin): void {
-    setEmail(demo.email);
-    setPassword(demo.password);
+  function enterDemo(demo: DemoLogin): void {
+    login.clear();
     setChosen(demo.role);
-    void login.run(demo.email, demo.password);
+    void demoSignIn.run(demo.role);
   }
 
   const fields = login.error?.fields ?? {};
   const fieldProblem = fields.email || fields.password;
+  const failure = demoSignIn.error ?? (login.error && !fieldProblem ? login.error : null);
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
@@ -98,9 +103,9 @@ export default function Login() {
               {notice}
             </Alert>
           ) : null}
-          {login.error && !fieldProblem ? (
+          {failure ? (
             <Alert tone="danger" className="mt-5">
-              {login.error.message}
+              {failure.message}
             </Alert>
           ) : null}
 
@@ -138,7 +143,7 @@ export default function Login() {
                 </p>
               ) : null}
             </div>
-            <Button type="submit" variant="primary" className="w-full" busy={login.busy && chosen === null}>
+            <Button type="submit" variant="primary" className="w-full" busy={login.busy} disabled={demoSignIn.busy}>
               Sign in
             </Button>
           </form>
@@ -148,7 +153,7 @@ export default function Login() {
               <h2 id="demo-title" className="text-sm font-semibold">
                 Demo logins
               </h2>
-              <p className="mt-0.5 text-[13px] text-muted">One for each role. The company and the people are fictional.</p>
+              <p className="mt-0.5 text-[13px] text-muted">One for each role, with no password to type. The company and the people are fictional.</p>
               <ul className="mt-3 space-y-2">
                 {config.demoLogins.map((demo) => (
                   <li key={demo.role} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg bg-sunken px-3 py-2.5">
@@ -157,11 +162,8 @@ export default function Login() {
                         {demo.label} <span className="font-normal text-muted">· {demo.name}</span>
                       </p>
                       <p className="break-all text-muted">{demo.email}</p>
-                      <p className="text-muted">
-                        Password: <span className="tnum font-medium text-ink">{demo.password}</span>
-                      </p>
                     </div>
-                    <Button size="sm" onClick={() => useDemo(demo)} busy={login.busy && chosen === demo.role} disabled={login.busy}>
+                    <Button size="sm" onClick={() => enterDemo(demo)} busy={demoSignIn.busy && chosen === demo.role} disabled={login.busy || demoSignIn.busy}>
                       Sign in as {demo.label}
                     </Button>
                   </li>

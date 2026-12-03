@@ -74,6 +74,12 @@ export const userRepo = {
     return row?.n ?? 0;
   },
 
+  /** Active HR Admin accounts that somebody can sign in to. Demo accounts count only when `includeDemo` is true. */
+  async countUsableAdmins(includeDemo: boolean): Promise<number> {
+    const row = await db.one<{ n: number }>(`select count(*) as n from users where role = 'hr_admin' and is_active and ($1::boolean or not is_demo)`, [includeDemo]);
+    return row?.n ?? 0;
+  },
+
   async count(): Promise<number> {
     const row = await db.one<{ n: number }>('select count(*) as n from users');
     return row?.n ?? 0;

@@ -75,7 +75,9 @@ async function startScratch() {
   }
 
   const { default: EmbeddedPostgres } = await import('embedded-postgres');
-  const database = new EmbeddedPostgres({ databaseDir: path.join(dir, 'pg'), port: 54342, user: 'payrolllite', password: 'payrolllite', persistent: false, onLog: () => undefined, onError: () => undefined });
+  // A password made for this rehearsal only. The database is removed when the run ends.
+  const databasePassword = randomBytes(18).toString('base64url');
+  const database = new EmbeddedPostgres({ databaseDir: path.join(dir, 'pg'), port: 54342, user: 'payrolllite', password: databasePassword, persistent: false, onLog: () => undefined, onError: () => undefined });
   await database.initialise();
   await database.start();
   cleanUps.push(() => database.stop());
@@ -89,7 +91,7 @@ async function startScratch() {
   start('api', ['src/server.ts'], path.join(root, 'backend'), {
     NODE_ENV: 'development',
     PORT: '4341',
-    DATABASE_URL: 'postgresql://payrolllite:payrolllite@localhost:54342/payrolllite_scratch',
+    DATABASE_URL: `postgresql://payrolllite:${databasePassword}@localhost:54342/payrolllite_scratch`,
     JWT_SECRET: randomBytes(32).toString('hex'),
     CORS_ORIGINS: 'http://127.0.0.1:5341', // exactly the address the scratch web app is opened at
     DEMO_MODE: 'true',
@@ -136,11 +138,14 @@ function pay(lines, payable, daysInMonth, oneTimeEarnings, reimbursements) {
 async function runSuite() {
   const { API, DEMO, DOWNLOADS, MODES, OUT, WEB, assert: ok, axe, bodyText, call, clickText, download, fill, hasControl, launch, makeChecker, newPage, open, overflowX, pdfText, rowText, settle, signIn, signOut, sleep, token, waitGone, waitText } =
     await import('./lib.mjs');
-  await until(`${API}/api/health`, 120, 'The API');
+  // A free server that has gone to sleep can need a few minutes for its first answer.
+  const asked = Date.now();
+  await until(`${API}/api/health`, 300, 'The API');
+  const firstAnswer = Math.round((Date.now() - asked) / 1000);
   await until(`${WEB}/`, 30, 'The web app');
   fs.rmSync(DOWNLOADS, { recursive: true, force: true });
   const startedAt = Date.now();
-  console.log(`PayrollLite browser flow tests${scratch ? ' (scratch rehearsal)' : ''}\n  web app: ${WEB}\n  API:     ${API}\n  started: ${new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' })} IST`);
+  console.log(`PayrollLite browser flow tests${scratch ? ' (scratch rehearsal)' : ''}\n  web app: ${WEB}\n  API:     ${API} (first answer after ${firstAnswer} s)\n  started: ${new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' })} IST`);
 
   const browser = await launch();
   cleanUps.push(() => browser.close());
@@ -154,6 +159,8 @@ async function runSuite() {
 
   // ---- small helpers -----------------------------------------------------------------------
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  // Passwords are made here, for this run only: the tests hold no fixed password.
+  const newPassword = () => `${randomBytes(9).toString('base64url')}a1`;
   const monthLabel = (period) => `${MONTHS[Number(period.slice(5)) - 1]} ${period.slice(0, 4)}`;
   const nextMonth = (period) => (period.endsWith('-12') ? `${Number(period.slice(0, 4)) + 1}-01` : `${period.slice(0, 5)}${String(Number(period.slice(5)) + 1).padStart(2, '0')}`);
   const inr = (paise) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(paise / 100);
@@ -222,11 +229,21 @@ async function runSuite() {
     await waitText(guest, 'Email is required.');
     await waitText(guest, 'Password is required.');
     await fill(guest, 'Email', DEMO.hr_admin.email);
-    await fill(guest, 'Password', 'not-the-password-1');
+    await fill(guest, 'Password', newPassword());
     await guest.click('form button[type=submit]');
     await waitText(guest, 'The email or password is not correct.');
     ok((await where(guest)) === '/login', 'a wrong password left the sign-in page');
     await noFindings(guest, 'the sign-in page with an error');
+  });
+  await check('the demo logins need no password: none is published, and none is accepted', async () => {
+    const config = (await call('GET', '/config')).body;
+    ok(config.demoLogins.length === 3 && !/password/i.test(JSON.stringify(config)), 'the public configuration mentions a password');
+    const offered = await guest.evaluate(() => document.querySelector('[aria-labelledby="demo-title"]')?.innerText ?? '');
+    ok(['HR Admin', 'Finance', 'Employee'].every((role) => offered.includes(`Sign in as ${role}`)) && !/password:/i.test(offered), `the sign-in page offers: ${offered.replace(/\s+/g, ' ')}`);
+    const typed = await call('POST', '/auth/login', null, { email: DEMO.finance.email, password: newPassword() });
+    ok(typed.status === 401 && typed.body.error.code === 'invalid_credentials', `signing in to a demo login with a password answered ${typed.status}`);
+    const unknown = await call('POST', '/auth/demo-login', null, { role: 'owner' });
+    ok(unknown.status === 400, `the demo sign-in for a role that does not exist answered ${unknown.status}`);
   });
   await check('each demo login signs in and lands on its own home page', async () => {
     for (const [role, home, title] of [['hr_admin', '/dashboard', 'Dashboard'], ['finance', '/dashboard', 'Dashboard'], ['employee', '/my', 'My pay']]) {
@@ -821,7 +838,7 @@ async function runSuite() {
 
   // ==========================================================================================
   console.log('\nSettings (admin) tabs');
-  const LOGIN = { email: 'test.joiner@northfield.example', first: 'Joiner@12345', changed: 'Changed@12345', reset: 'Reset@12345' };
+  const LOGIN = { email: 'test.joiner@northfield.example', first: newPassword(), changed: newPassword(), reset: newPassword() };
   await check('every settings tab opens: company, departments, salary components, logins and demo data', async () => {
     await open(hr, '/settings');
     for (const [name, marker] of [['Company', 'Company name'], ['Departments', 'Add department'], ['Salary components', 'Add component'], ['Logins', 'Add login'], ['Demo data', 'Reset demo data']]) {

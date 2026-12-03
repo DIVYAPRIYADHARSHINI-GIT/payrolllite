@@ -85,7 +85,7 @@ export function buildOpenApi(routes: readonly RouteSpec[]): Json {
       description: [
         'REST API of PayrollLite, an office payroll and payslip management system.',
         '',
-        '**Signing in.** Call `POST /api/auth/login`, then send the token with every request as `Authorization: Bearer <token>`. Use the Authorize button on this page to try the routes.',
+        '**Signing in.** Call `POST /api/auth/login` (on a demo site: `POST /api/auth/demo-login` with a role, which needs no password), then send the token with every request as `Authorization: Bearer <token>`. Use the Authorize button on this page to try the routes.',
         '',
         '**Conventions.** Money is always a whole number of paise (1 rupee = 100 paise). Dates are `YYYY-MM-DD`, payroll months are `YYYY-MM`, and timestamps are ISO 8601 in UTC. Percentages are basis points (4000 = 40%).',
         '',

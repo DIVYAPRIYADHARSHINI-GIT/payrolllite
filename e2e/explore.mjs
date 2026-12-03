@@ -5,7 +5,7 @@
 //   node e2e/explore.mjs [role] [mode]
 import fs from 'node:fs';
 import path from 'node:path';
-import { axe, call, clickText, launch, MODES, newPage, open, OUT, overflowX, settle, shot, signIn, sleep, token, WEB } from './lib.mjs';
+import { axe, call, clickText, launch, MODES, newPage, open, OUT, overflowX, quiet, shot, signIn, sleep, token, WEB } from './lib.mjs';
 
 const onlyRole = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2] : null;
 const onlyMode = process.argv[3] ?? null;
@@ -110,7 +110,7 @@ try {
     const page = await newPage(browser, MODES[mode]);
     await page.goto(`${WEB}/login`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('main h1');
-    await page.waitForNetworkIdle({ idleTime: 300 }).catch(() => undefined);
+    await quiet(page);
     await inspect(page, 'signed-out', mode, 'login');
     await page.closeAll();
   }
@@ -139,7 +139,7 @@ try {
               await clickText(page, button, 'button');
               await page.waitForSelector('dialog.modal[open]', { timeout: 10_000 });
               await sleep(700); // the forms load their choices (departments, components) after opening
-              await page.waitForNetworkIdle({ idleTime: 300, timeout: 15_000 }).catch(() => undefined);
+              await quiet(page);
               await inspect(page, role, mode, name);
               await page.keyboard.press('Escape');
               await page.waitForFunction(() => document.querySelector('dialog.modal[open]') === null, { timeout: 5_000 });

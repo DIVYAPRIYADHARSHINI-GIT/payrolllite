@@ -29,10 +29,12 @@ export const MODES = {
   'mobile-dark': { width: 390, height: 844, dark: true, mobile: true },
 };
 
+// The demo logins. They have no password: the sign-in page signs a visitor in with one click,
+// and the API does the same with POST /api/auth/demo-login (see token() below).
 export const DEMO = {
-  hr_admin: { label: 'HR Admin', email: 'ananya.iyer@northfield.example', password: 'Admin@12345' },
-  finance: { label: 'Finance', email: 'rohit.mehta@northfield.example', password: 'Finance@12345' },
-  employee: { label: 'Employee', email: 'kavya.reddy@northfield.example', password: 'Employee@12345' },
+  hr_admin: { label: 'HR Admin', email: 'ananya.iyer@northfield.example' },
+  finance: { label: 'Finance', email: 'rohit.mehta@northfield.example' },
+  employee: { label: 'Employee', email: 'kavya.reddy@northfield.example' },
 };
 
 export async function launch() {
@@ -66,6 +68,10 @@ export async function newPage(browser, { width = 1440, height = 900, dark = fals
   page.problems = [];
   page.clientErrors = [];
   page.requests = 0;
+  // What the page is fetching right now (see quiet()).
+  page.inFlight = new Set();
+  page.on('request', (request) => page.inFlight.add(request));
+  for (const name of ['requestfinished', 'requestfailed']) page.on(name, (request) => page.inFlight.delete(request));
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
     const text = message.text();
@@ -88,8 +94,32 @@ export async function newPage(browser, { width = 1440, height = 900, dark = fals
   page.on('dialog', (dialog) => void dialog.accept().catch(() => undefined));
   const cdp = await page.createCDPSession();
   await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: DOWNLOADS, browserContextId: context.id }).catch(() => undefined);
+  // A new page load ends whatever the page before it was still fetching. The browser drops those
+  // requests without reporting them as finished or failed, so they are forgotten here. (Counted
+  // as still in flight, they made every later page load of a tab wait for a time-out.)
+  await cdp.send('Page.enable');
+  cdp.on('Page.frameNavigated', (event) => {
+    if (!event.frame.parentId) page.inFlight.clear();
+  });
   page.closeAll = () => context.close();
   return page;
+}
+
+/**
+ * Waits until the page has had nothing in flight for `idle` ms. A request that does not end is
+ * reported with a note, instead of being waited for in silence.
+ */
+export async function quiet(page, idle = 300, timeout = 15_000) {
+  const started = Date.now();
+  let since = started;
+  while (Date.now() - started < timeout) {
+    if (page.inFlight.size > 0) since = Date.now();
+    else if (Date.now() - since >= idle) return true;
+    await sleep(50);
+  }
+  const waiting = [...page.inFlight].slice(0, 3).map((request) => `${request.method()} ${request.url().replace(WEB, '').replace(API, '')}`);
+  console.log(`  note: ${timeout / 1000} s after the page was ready it was still waiting for ${waiting.join(', ')}`);
+  return false;
 }
 
 /** Waits until the screen has finished loading its data. */
@@ -98,7 +128,7 @@ export async function settle(page, timeout = 100_000) {
     () => document.querySelector('main h1') !== null && document.querySelector('[role="status"][aria-label="Loading"]') === null && document.querySelector('[aria-busy="true"]') === null,
     { timeout },
   );
-  await page.waitForNetworkIdle({ idleTime: 300, timeout: 30_000 }).catch(() => undefined);
+  await quiet(page);
 }
 
 export async function open(page, route) {
@@ -106,13 +136,13 @@ export async function open(page, route) {
   await settle(page);
 }
 
-/** Signs in through the sign-in page, with the demo button of a role or with an email and password. */
+/** Signs in through the sign-in page: with the demo button of a role (a name), or with an email and password. */
 export async function signIn(page, who) {
   // Start from an empty page. Loading /login again while already on /login is a reload, and a
   // reload keeps the "come back to this page after signing in" note of the earlier visit.
   await page.goto('about:blank');
   await page.goto(`${WEB}/login`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('main h1');
+  await page.waitForSelector('main h1', { timeout: 120_000 });
   if (typeof who === 'string') {
     await clickText(page, `Sign in as ${DEMO[who].label}`, 'button');
   } else {
@@ -313,9 +343,10 @@ export async function call(method, route, token, body) {
   return { status: response.status, headers: response.headers, body: type.includes('json') ? await response.json() : Buffer.from(await response.arrayBuffer()) };
 }
 
+/** A token for the demo account of a role, from the demo sign-in (which needs no password). */
 export async function token(role) {
-  const reply = await call('POST', '/auth/login', null, { email: DEMO[role].email, password: DEMO[role].password });
-  if (reply.status !== 200) throw new Error(`Demo login for ${role} failed with ${reply.status}`);
+  const reply = await call('POST', '/auth/demo-login', null, { role });
+  if (reply.status !== 200) throw new Error(`The demo sign-in for ${role} answered ${reply.status}`);
   return reply.body.token;
 }
 

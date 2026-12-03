@@ -1,9 +1,11 @@
 // Tests of the database itself: the migrations, and the rules PostgreSQL enforces on its own
 // whatever the application code does. They use plain SQL on a second, empty database.
+import fs from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { verifyPassword } from '../src/auth/password.ts';
 import { migrate } from '../src/db/migrate.ts';
 import { closeDb, db, initDb } from '../src/db/pool.ts';
-import { DATABASE_URL_2 } from './helpers.ts';
+import { DATABASE_URL_2, newPassword } from './helpers.ts';
 
 async function id(sql: string, params: unknown[] = []): Promise<number> {
   const row = await db.one<{ id: number }>(sql, params);
@@ -36,8 +38,8 @@ describe('migrations', () => {
   });
 
   it('apply once, and are safe to run again', async () => {
-    expect((await migrate()).applied).toEqual(['001_init.sql', '002_workflow_guards.sql']);
-    expect(await migrate()).toEqual({ applied: [], total: 2 });
+    expect((await migrate()).applied).toEqual(['001_init.sql', '002_workflow_guards.sql', '003_retire_demo_passwords.sql']);
+    expect(await migrate()).toEqual({ applied: [], total: 3 });
   });
 });
 
@@ -140,5 +142,22 @@ describe('rules enforced by the database', () => {
     await refuses(db.query('delete from audit_log'), 'PL002');
     const row = await db.one<{ summary: string }>('select summary from audit_log');
     expect(row?.summary).toBe('Added employee EMP0001');
+  });
+
+  it('retire the published demo passwords: a demo account is left with no password, other accounts are untouched', async () => {
+    // A demo account as an earlier version stored it, in a database that the migration then reaches.
+    const demo = await id("insert into users (email, full_name, password_hash, role, is_demo) values ('demo@example.com', 'Demo Person', 'stored-by-an-earlier-version', 'finance', true) returning id");
+    await db.query(fs.readFileSync(new URL('../migrations/003_retire_demo_passwords.sql', import.meta.url), 'utf8'));
+
+    const rows = await db.many<{ id: number; password_hash: string; token_version: number }>('select id, password_hash, token_version from users order by id');
+    const changed = rows.find((row) => row.id === demo);
+    // A well-formed value made of random bytes: the sign-in code reads it like any other, and refuses.
+    expect(changed?.password_hash).toMatch(/^scrypt\$32768\$8\$1\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{86}$/);
+    expect(await verifyPassword(newPassword(), changed?.password_hash ?? '')).toBe(false);
+    // Sessions that were opened with the old password end.
+    expect(changed?.token_version).toBe(1);
+    expect(rows.find((row) => row.id === user)).toMatchObject({ password_hash: 'x', token_version: 0 });
+    const noted = await db.one<{ n: number }>("select count(*) as n from audit_log where summary = 'Replaced the published passwords of the demo logins (1) with passwords that nobody knows'");
+    expect(noted?.n).toBe(1);
   });
 });

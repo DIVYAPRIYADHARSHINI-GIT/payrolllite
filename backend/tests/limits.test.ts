@@ -3,9 +3,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { start, type Running } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
-import { DATABASE_URL_3, makeApi, type Api, type Reply } from './helpers.ts';
+import { DATABASE_URL_3, makeApi, newPassword, newSecret, type Api, type Reply } from './helpers.ts';
 
-const ADMIN = { email: 'first.admin@example.com', password: 'Start@12345' };
+// Made for this run: the tests hold no fixed password.
+const ADMIN = { email: 'first.admin@example.com', password: newPassword() };
+const WRONG = newPassword();
 let running: Running;
 let api: Api;
 let sent = 0; // every request of this file comes from one address, inside one minute
@@ -20,7 +22,7 @@ beforeAll(async () => {
     NODE_ENV: 'test',
     PORT: '0',
     DATABASE_URL: DATABASE_URL_3,
-    JWT_SECRET: 'test-secret-test-secret-test-secret-1234',
+    JWT_SECRET: newSecret(),
     DEMO_MODE: 'false',
     ADMIN_EMAIL: ADMIN.email,
     ADMIN_PASSWORD: ADMIN.password,
@@ -43,6 +45,21 @@ describe('rate limits', () => {
     expect(reply.body.user).toMatchObject({ email: ADMIN.email, role: 'hr_admin', isDemo: false });
   });
 
+  it('offers no demo sign-in while demo mode is off, and limits how often it can be asked for', async () => {
+    const demo = async (): Promise<Reply> => {
+      sent += 1;
+      return api.post('/api/auth/demo-login', null, { role: 'hr_admin' });
+    };
+    for (let i = 1; i <= 60; i++) {
+      const reply = await demo();
+      expect(reply.status, `demo sign-in ${i}`).toBe(403);
+      expect(reply.body.error.code).toBe('demo_off');
+    }
+    const refused = await demo();
+    expect(refused.status).toBe(429);
+    expect(refused.body.error).toMatchObject({ code: 'rate_limited', message: 'Too many demo sign-ins. Please wait a minute and try again.' });
+  });
+
   it('does not count successful sign-ins', async () => {
     for (let i = 0; i < 15; i++) expect((await signIn(ADMIN.email, ADMIN.password)).status).toBe(200);
   });
@@ -50,11 +67,11 @@ describe('rate limits', () => {
   it('refuses sign-in to an account after 10 failed attempts, even with the right password', async () => {
     for (let i = 1; i <= 10; i++) {
       // The same account, however the email is typed.
-      const wrong = await signIn(i % 2 ? ADMIN.email : ` ${ADMIN.email.toUpperCase()} `, 'not-the-password-1');
+      const wrong = await signIn(i % 2 ? ADMIN.email : ` ${ADMIN.email.toUpperCase()} `, WRONG);
       expect(wrong.status, `failed attempt ${i}`).toBe(401);
       expect(wrong.body.error.code).toBe('invalid_credentials');
     }
-    const blocked = await signIn(ADMIN.email, 'not-the-password-1');
+    const blocked = await signIn(ADMIN.email, WRONG);
     expect(blocked.status).toBe(429);
     expect(blocked.body.error).toMatchObject({ code: 'rate_limited', message: 'Too many failed sign-in attempts for this account. Please wait 15 minutes and try again.' });
     expect(blocked.body.error.requestId).toBeTruthy();
@@ -63,7 +80,7 @@ describe('rate limits', () => {
   });
 
   it('still lets a colleague at the same address sign in to another account', async () => {
-    const other = await signIn('colleague@example.com', 'not-the-password-1');
+    const other = await signIn('colleague@example.com', WRONG);
     expect(other.status).toBe(401);
     expect(other.body.error.code).toBe('invalid_credentials');
   });
@@ -74,7 +91,7 @@ describe('rate limits', () => {
     let reply: Reply;
     do {
       attempts += 1;
-      reply = await signIn(`somebody${attempts}@example.com`, 'not-the-password-1');
+      reply = await signIn(`somebody${attempts}@example.com`, WRONG);
     } while (reply.status === 401 && attempts < 100);
     expect(reply.status).toBe(429);
     expect(reply.body.error).toMatchObject({ code: 'rate_limited', message: 'Too many failed sign-in attempts from your network. Please wait 15 minutes and try again.' });

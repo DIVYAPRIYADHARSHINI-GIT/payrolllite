@@ -33,9 +33,14 @@ The demo company is loaded when the API first starts on an empty database.
 | Finance | Rohit Mehta | `rohit.mehta@northfield.example` |
 | Employee | Kavya Reddy | `kavya.reddy@northfield.example` |
 
-While demo mode is on, the sign-in page lists these logins with their passwords and a
-"Sign in as …" button for each, so nothing has to be typed. They belong to fictional people and
-cannot be changed while demo mode is on. "Reset demo data" (Settings, as HR Admin) puts everything back.
+While demo mode is on, the sign-in page lists these logins with a "Sign in as …" button for each.
+**The demo logins have no password.** Each account is created with a random password that is
+never shown or stored anywhere, so the button (`POST /api/auth/demo-login`) is the only way in,
+and it answers only while demo mode is on. No password is written in this repository, in the
+tests or in the local tooling: the tests and the local database make their own for each run.
+
+The demo logins belong to fictional people and cannot be changed while demo mode is on.
+"Reset demo data" (Settings, as HR Admin) puts everything back.
 
 ## How it is built
 

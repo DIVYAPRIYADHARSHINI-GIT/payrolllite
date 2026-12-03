@@ -14,6 +14,8 @@ type SessionValue = {
   /** True after the person chose "Sign out" (as opposed to a session that ended by itself). */
   signedOut: boolean;
   signIn: (email: string, password: string) => Promise<UserDto>;
+  /** Signs in as the shared demo account of a role. It needs no password and works only on a demo site. */
+  signInDemo: (role: Role) => Promise<UserDto>;
   signOut: (notice?: string) => void;
   clearNotice: () => void;
 };
@@ -90,10 +92,9 @@ export function SessionProvider({ children, fallback, prepare }: ProviderProps) 
     [setUser],
   );
 
-  const signIn = useCallback(
-    async (email: string, password: string): Promise<UserDto> => {
-      // Signing in twice is harmless, so the request may be repeated while the server wakes up.
-      const result = await api.post<LoginResponse>('/auth/login', { email, password }, { repeatable: true });
+  /** Takes over the session the server just opened, however the person signed in. */
+  const adopt = useCallback(
+    async (result: LoginResponse): Promise<UserDto> => {
       setSession({ token: result.token, expiresAt: result.expiresAt });
       await prepare?.(result.user).catch(() => undefined);
       setNotice(null);
@@ -104,6 +105,10 @@ export function SessionProvider({ children, fallback, prepare }: ProviderProps) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [setUser],
   );
+
+  // Signing in twice is harmless, so both requests may be repeated while the server wakes up.
+  const signIn = useCallback(async (email: string, password: string): Promise<UserDto> => adopt(await api.post<LoginResponse>('/auth/login', { email, password }, { repeatable: true })), [adopt]);
+  const signInDemo = useCallback(async (role: Role): Promise<UserDto> => adopt(await api.post<LoginResponse>('/auth/demo-login', { role }, { repeatable: true })), [adopt]);
 
   // The server ended the session (expired, password changed, account deactivated).
   useEffect(() => {
@@ -139,8 +144,8 @@ export function SessionProvider({ children, fallback, prepare }: ProviderProps) 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
   const value = useMemo<SessionValue | null>(
-    () => (boot.phase === 'ready' ? { config: boot.config, user: boot.user, notice, signedOut, signIn, signOut, clearNotice } : null),
-    [boot, notice, signedOut, signIn, signOut, clearNotice],
+    () => (boot.phase === 'ready' ? { config: boot.config, user: boot.user, notice, signedOut, signIn, signInDemo, signOut, clearNotice } : null),
+    [boot, notice, signedOut, signIn, signInDemo, signOut, clearNotice],
   );
 
   if (!value) return <>{fallback({ error: boot.phase === 'failed' ? boot.error : null, retry })}</>;
