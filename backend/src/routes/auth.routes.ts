@@ -23,7 +23,7 @@ export function authRoutes(r: Registry, limits: Limits): void {
     tag: 'Auth',
     summary: 'Sign in as a demo account, without a password',
     description:
-      'Only while demo mode is on. Signs in as the shared demo account of the chosen role and answers like `POST /api/auth/login`. The demo accounts have no password that anybody knows, so this is the only way into them. They belong to fictional people and cannot be changed.',
+      'Only while demo mode is on. Signs in as the shared demo account of the chosen role and answers like `POST /api/auth/login`. The demo accounts have no password that anybody knows, so this is the only way into them. They belong to fictional people and cannot be changed. With demo mode off the demo accounts cannot be used at all, and a session that was opened earlier ends.',
     limits: [limits.demoLogin],
     body: demoLoginBody,
     errors: { 403: 'Demo mode is off.', 404: 'The demo login of this role does not exist in the current data.', 429: 'More than 60 demo sign-ins from one network address in a minute.' },

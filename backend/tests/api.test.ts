@@ -10,11 +10,15 @@ import { DATABASE_URL, FIXED_NOW, makeApi, newPassword, newSecret, type Api } fr
 
 let running: Running;
 let api: Api;
+// The secret that signs the login tokens, made for this run. The last tests restart the server
+// with the same one, so a token from before the restart is still a genuine token.
+const SECRET = newSecret();
 const T: Record<string, string> = {}; // tokens by role
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const ME: Record<string, any> = {}; // signed-in accounts by role
 let novemberId = 0;
 let octoberId = 0;
+let demoToken = ''; // a session at the demo HR Admin login, opened before demo mode is switched off
 
 const ok = (r: { status: number; body: unknown }, status = 200) => expect(r.status, JSON.stringify(r.body)).toBe(status);
 
@@ -30,7 +34,7 @@ beforeAll(async () => {
     NODE_ENV: 'test',
     PORT: '0',
     DATABASE_URL,
-    JWT_SECRET: newSecret(),
+    JWT_SECRET: SECRET,
     DEMO_MODE: 'true',
     RATE_LIMITS: 'false',
     FAST_PASSWORD_HASH: 'true',
@@ -584,12 +588,14 @@ describe('demo reset', () => {
     const audit = await api.get('/api/audit-log?action=reset', hr.body.token);
     ok(audit);
     expect(audit.body.entries[0].summary).toBe(`Reset the demo data to its starting state (asked for by ${ME.hr_admin.fullName})`);
+    demoToken = hr.body.token;
   });
 });
 
 // Last in this file: it restarts the server with other settings on the same database.
 describe('demo mode switched off on a database that holds the demo company', () => {
   it('closes the demo sign-in, and creates an HR Admin login from the environment so that somebody can still get in', async () => {
+    ok(await api.get('/api/auth/me', demoToken));
     await running.close();
     const admin = { email: 'owner@example.com', password: newPassword() };
     const lines: string[] = [];
@@ -597,7 +603,7 @@ describe('demo mode switched off on a database that holds the demo company', () 
       NODE_ENV: 'test',
       PORT: '0',
       DATABASE_URL,
-      JWT_SECRET: newSecret(),
+      JWT_SECRET: SECRET,
       DEMO_MODE: 'false',
       ADMIN_EMAIL: admin.email,
       ADMIN_PASSWORD: admin.password,
@@ -615,8 +621,10 @@ describe('demo mode switched off on a database that holds the demo company', () 
     const demo = await api.post('/api/auth/demo-login', null, { role: 'hr_admin' });
     ok(demo, 403);
     expect(demo.body.error.code).toBe('demo_off');
-    // A token of the earlier server is worth nothing here: every start of the tests has its own secret.
-    ok(await api.get('/api/employees', T.hr_admin), 401);
+    // A session that was opened at a demo login while demo mode was on ends too, although its token is genuine.
+    const earlier = await api.get('/api/employees', demoToken);
+    ok(earlier, 401);
+    expect(earlier.body.error).toMatchObject({ code: 'unauthorized', message: 'The demo logins are switched off. Please sign in with your own login.' });
 
     // The demo accounts have no password that anybody knows, so without this nobody could sign in.
     expect(lines).toContain(`[setup] created the first HR Admin login for ${admin.email}`);

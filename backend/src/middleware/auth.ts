@@ -2,6 +2,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import type { Role } from '../api.ts';
 import { readToken } from '../auth/tokens.ts';
+import { cfg } from '../context.ts';
 import { userRepo } from '../db/repositories/user.repo.ts';
 import { forbidden, unauthorized } from '../http/errors.ts';
 import { ROLE_LABEL, type Actor } from '../types.ts';
@@ -32,6 +33,8 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   if (!claims) throw unauthorized('Your session has ended. Please sign in again.');
   const user = await userRepo.findById(claims.userId);
   if (!user || !user.is_active) throw unauthorized('This account is no longer active. Please contact your HR team.');
+  // A demo login exists for the demo only. With demo mode off nobody may act as one, whenever the session was opened.
+  if (user.is_demo && !cfg().demoMode) throw unauthorized('The demo logins are switched off. Please sign in with your own login.');
   if (user.token_version !== claims.tokenVersion) throw unauthorized('Your password was changed. Please sign in again.');
   req.actor = {
     id: user.id,
